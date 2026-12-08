@@ -35,6 +35,15 @@ const styles = {
         fontWeight: "bold",
         fontSize: 13,
         marginBottom: 1,
+        whiteSpace: "nowrap",
+    },
+    buff: {
+        marginLeft: 6,
+        padding: "0 4px",
+        border: "1px solid",
+        borderRadius: 3,
+        fontSize: 10,
+        fontWeight: "normal",
     },
     slots: {
         display: "flex",
@@ -275,7 +284,14 @@ export default function Hud() {
             {message && <div id="hud-message" style={styles.message}>{message}</div>}
             <div id="hud" style={styles.bottom}>
                 <div style={styles.bars}>
-                    <div id="hud-level" style={styles.level}>Lv.{hud.level}</div>
+                    <div id="hud-level" style={styles.level}>
+                        Lv.{hud.level}
+                        {hud.buffs.map(b => (
+                            <span key={b.key} data-buff={b.key} style={{ ...styles.buff, borderColor: b.color || "#fff", color: b.color || "#fff" }}>
+                                {b.name} {b.remaining}
+                            </span>
+                        ))}
+                    </div>
                     <Bar id="hud-hp" label="HP" value={hud.hp} max={hud.maxHp} color="#e63946" />
                     <Bar id="hud-cp" label="CP" value={hud.cp} max={hud.maxCp} color="#f08c00" />
                     <Bar id="hud-exp" label="EXP" value={hud.exp} max={hud.expToNext} color="#9d4edd" />

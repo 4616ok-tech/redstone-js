@@ -109,6 +109,8 @@ export default class Hero {
         this.intent = null;
         /** 스킬 이름 → 남은 재사용 대기 시간(초) */
         this.cooldowns = {};
+        /** 잠깐 붙는 능력치 (스킬 종류 buff). 이름 → { name, color, stats, time, duration } */
+        this.buffs = {};
         this.basicTimer = 0;
         /** 몬스터를 눌러 공격을 시작했으면, 마우스를 떼기 전까지 마우스로 움직이지 않음 */
         this.suppressMouseMove = false;
@@ -158,6 +160,7 @@ export default class Hero {
         this.sprite.textures = this.getFrames(this.action, this.direction);
         this.sprite.play();
         this.weaponSet = 1;
+        this.buffs = {};
         this.refreshQuickbarSkills();
         this.recalcStats();
     }
@@ -331,6 +334,12 @@ export default class Hero {
             if (stat === "attackRate") attackRate += value;
             else if (stat in s) s[stat] += value;
         }
+        for (const buff of Object.values(this.buffs || {})) {
+            for (const [stat, value] of Object.entries(buff.stats)) {
+                if (stat === "attackRate") attackRate += value;
+                else if (stat in s) s[stat] += value;
+            }
+        }
         s.attack *= 1 + attackRate / 100;
         s.crit = Math.min(60, s.crit);
         s.evade = Math.min(50, s.evade);
@@ -448,12 +457,25 @@ export default class Hero {
         return true;
     }
 
+    /**
+     * 잠깐 능력치 올리기 (같은 스킬을 다시 쓰면 시간이 처음부터)
+     * @param {string} key
+     * @param {{ name: string, color?: string, stats: Record<string, number>, duration: number }} buff
+     */
+    addBuff(key, { name, color, stats, duration }) {
+        this.buffs[key] = { name, color, stats, duration, time: duration };
+        this.recalcStats();
+    }
+
     /** 다시 일어남 (HP 가득, CP 는 0) */
     revive(x, y) {
         this.alive = true;
         this.hp = this.maxHp;
         this.cp = 0;
         this.cooldowns = {};
+        this.buffs = {};
+        this.recalcStats();
+        this.hp = this.maxHp;
         this.basicTimer = 0;
         this.attackAnim = null;
         this.setPosition(x, y);
@@ -541,6 +563,15 @@ export default class Hero {
         for (const key in this.cooldowns) {
             this.cooldowns[key] = Math.max(0, this.cooldowns[key] - dt);
         }
+        let buffEnded = false;
+        for (const key in this.buffs) {
+            this.buffs[key].time -= dt;
+            if (this.buffs[key].time <= 0) {
+                delete this.buffs[key];
+                buffEnded = true;
+            }
+        }
+        if (buffEnded) this.recalcStats();
         this.basicTimer = Math.max(0, this.basicTimer - dt);
         this.isTriggerFrame = false;
         this.updateAttack(dt);

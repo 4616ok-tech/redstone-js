@@ -8,6 +8,29 @@
   },
   "defaultJob": "adventurer",
   "jobs": {
+    "squire": {
+      "name": "견습기사",
+      "spritesheet": "characters/squire.json",
+      "anchor": [0.5, 0.9],
+      "speed": 220,
+      "animationSpeed": 0.15,
+      "stats": {"hp": 175, "attack": 13, "defense": 4, "cp": 100},
+      "weapon": "spear",
+      "startItems": ["squire_spear"],
+      "basicAttack": {"type": "melee", "hits": 1, "power": 1.15, "range": 85, "cooldown": 0.85, "hitEffect": "hit"},
+      "skills": ["charge_thrust", "spear_sweep", "guard_stance", "first_aid"],
+      "resonance": {
+        "name": "서약",
+        "spritesheet": "characters/squire_resonance.json",
+        "color": "#ffe066",
+        "bonus": {"attackRate": 15, "defense": 10, "hp": 30},
+        "basicAttack": {"type": "melee", "hits": 2, "power": 0.7, "range": 95, "cooldown": 0.85, "hitEffect": "hit"},
+        "skills": ["light_lance", "oath_judgment", "oath_wall", "first_aid"],
+        "cpDrain": 5
+      },
+      "attackFps": 12,
+      "triggerFrame": 1
+    },
     "adventurer": {
       "name": "모험가",
       "spritesheet": "characters/adventurer.json",
@@ -210,9 +233,11 @@
       "whirl": {"frames": ["whirl"], "fps": 18, "anchor": [0.5, 0.62], "damageFrame": 2},
       "rain_hit": {"frames": ["rain_hit"], "fps": 18, "anchor": [0.5, 0.9], "damageFrame": 3},
       "heal": {"frames": ["heal"], "fps": 12, "anchor": [0.5, 0.88]},
+      "guard": {"frames": ["guard"], "fps": 14, "anchor": [0.5, 0.8]},
       "levelup": {"frames": ["levelup"], "fps": 12, "anchor": [0.5, 0.91]},
       "dagger": {"frames": ["missile_dagger"], "anchor": [0.5, 0.5]},
       "arrow": {"frames": ["missile_arrow"], "anchor": [0.5, 0.5]},
+      "lance": {"frames": ["missile_lance"], "anchor": [0.5, 0.5]},
       "gem": {"frames": ["missile_gem"], "anchor": [0.5, 0.5], "spin": true},
       "resonance": {"frames": ["resonance"], "fps": 16, "anchor": [0.5, 0.89]}
     },
@@ -240,6 +265,7 @@
     },
     "groups": {
       "gear_1": [
+        "squire_spear",
         "old_dagger",
         "practice_sword",
         "wood_bow",
@@ -257,6 +283,7 @@
         "leather_armor",
         "leather_gloves",
         "leather_boots",
+        "order_spear",
         "steel_dagger",
         "knight_sword",
         "hunter_bow",
@@ -265,9 +292,12 @@
         "silver_ring",
         "crystal_necklace"
       ],
-      "gear_3": ["iron_helm", "chain_armor", "crystal_dagger", "crystal_sword", "crystal_bow", "crystal_pouch"]
+      "gear_3": ["iron_helm", "chain_armor", "crystal_spear", "crystal_dagger", "crystal_sword", "crystal_bow", "crystal_pouch"]
     },
     "list": {
+      "squire_spear": {"name": "견습 창", "kind": "weapon", "weapon": "spear", "icon": "spear_squire", "level": 1, "stats": {"attack": 4}, "price": 30},
+      "order_spear": {"name": "기사단 창", "kind": "weapon", "weapon": "spear", "icon": "spear_order", "level": 6, "stats": {"attack": 10, "defense": 2}, "price": 180},
+      "crystal_spear": {"name": "수정 창", "kind": "weapon", "weapon": "spear", "icon": "spear_crystal", "level": 10, "stats": {"attack": 17, "defense": 3, "crit": 2}, "price": 600},
       "old_dagger": {"name": "낡은 단검", "kind": "weapon", "weapon": "dagger", "icon": "dagger_old", "level": 1, "stats": {"attack": 3}, "price": 30},
       "steel_dagger": {"name": "강철 단검", "kind": "weapon", "weapon": "dagger", "icon": "dagger_steel", "level": 6, "stats": {"attack": 8, "crit": 2}, "price": 180},
       "crystal_dagger": {"name": "수정 단검", "kind": "weapon", "weapon": "dagger", "icon": "dagger_crystal", "level": 10, "stats": {"attack": 15, "crit": 4}, "price": 600},
@@ -326,6 +356,12 @@
     }
   },
   "skills": {
+    "charge_thrust": {"name": "돌격 찌르기", "type": "melee", "hits": 2, "power": 1.3, "range": 115, "knockback": 50, "hitEffect": "hit", "shake": 3, "cooldown": 3, "color": "#74c0fc", "cp": 7},
+    "spear_sweep": {"name": "창 휘두르기", "type": "self_area", "effect": "whirl", "tint": "#a5d8ff", "power": 1.3, "radius": 105, "hitEffect": "hit", "shake": 3, "cooldown": 4, "color": "#a5d8ff", "cp": 9},
+    "guard_stance": {"name": "수호 태세", "type": "buff", "effect": "guard", "stats": {"defense": 15, "hpRegen": 3}, "duration": 10, "cooldown": 18, "color": "#4dabf7", "cp": 10},
+    "light_lance": {"name": "빛의 창", "type": "continuous", "shots": 1, "missile": "lance", "speed": 1000, "power": 2.3, "range": 320, "hitEffect": "hit", "shake": 2, "cooldown": 2.5, "color": "#ffe066", "cp": 8},
+    "oath_judgment": {"name": "심판의 창", "type": "explosion", "effect": "shock", "tint": "#ffe066", "effectScale": 1.2, "power": 2.2, "radius": 125, "range": 200, "shake": 6, "cooldown": 5, "color": "#ffd43b", "cp": 12},
+    "oath_wall": {"name": "서약의 방벽", "type": "buff", "effect": "guard", "tint": "#ffe066", "stats": {"defense": 25, "hpRegen": 5, "attackRate": 10}, "duration": 10, "cooldown": 18, "color": "#ffe066", "cp": 14},
     "fan_throw": {
       "name": "부채 던지기",
       "type": "continuous",
@@ -689,6 +725,7 @@
       "facing": "right",
       "greeting": ["쓸 만한 장비가 필요하면 말하게."],
       "shop": [
+        "squire_spear",
         "old_dagger",
         "practice_sword",
         "wood_bow",
@@ -698,6 +735,7 @@
         "cloth_gloves",
         "cloth_shoes",
         "rope_belt",
+        "order_spear",
         "steel_dagger",
         "knight_sword",
         "hunter_bow",

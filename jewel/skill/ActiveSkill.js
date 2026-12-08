@@ -10,7 +10,7 @@ import { toColor } from "../Effects";
  * - explosion:  SKILL_TYPE_EXPLOSION_DEPEND_ON_IMAGE. 발사 프레임 → 시전 시간 → 폭발 그림, 데미지 프레임에 범위 타격
  * - rain:       SKILL_TYPE_WATER_FALL. 대상 주변 원을 따라 여러 번 + 지속 시간 동안 무작위 위치에 작은 폭발
  * 아래 종류는 원작 코드에 없어서 같은 방식(발사 프레임에 실행)으로 추가했습니다.
- * - melee: 근접 타격 / self_area: 자기 주변 범위 / heal: 회복
+ * - melee: 근접 타격 / self_area: 자기 주변 범위 / heal: 회복 / buff: 잠깐 능력치 올리기
  */
 
 /** 원작 코드의 화살 간격 (castBitGlider 의 arrowGab) */
@@ -119,6 +119,10 @@ export default class ActiveSkill {
                 break;
             case "heal":
                 this.combat.healHero(this.skill);
+                this.done = true;
+                break;
+            case "buff":
+                this.combat.buffHero(this.skill);
                 this.done = true;
                 break;
             default:

@@ -493,6 +493,7 @@ class Game {
             cp: Math.floor(hero.cp),
             maxCp: hero.maxCp,
             weapon: { set: hero.weaponSet, item: hero.equipment[hero.activeWeaponSlot] || null },
+            buffs: Object.entries(hero.buffs).map(([key, b]) => ({ key, name: b.name, color: b.color, remaining: Math.ceil(b.time) })),
             alive: hero.alive,
             gold: hero.inventory.gold,
             attributePoints: hero.attributePointsFree,

@@ -33,7 +33,7 @@
 | 오브젝트 | `Mapset/<맵셋>/<맵셋>_Objects.zip` (.rso/.rfo) | `ZippedTextures` (`game/models/Texture.js`) | `objects/*.png` + `manifest.json`의 `objects` | ✅ 교체 |
 | 건물 | `Mapset/<맵셋>/<맵셋>_Buildings.zip` (.rbd) | 위와 같음 | 오브젝트로 통합 (큰 이미지 + `blockCells`) | ⬜ 아직 없음 |
 | 충돌 정보 | `.rmd` 안의 칸 정보 | `GameMap.getBlock()` | 타일 속성 `blocked`, 충돌 레이어, 오브젝트 `blocking` | ✅ 교체 |
-| 주인공 | `Heros/Rogue01.sad`, `Archer01.sad`, `Wizard01.sad` | `engine/WrappedAnim.js` (`loadAnimation`) | `characters/<직업>.png` + `.json` | ✅ 교체 (새 직업 4종: 모험가·전사·궁수·세공사) |
+| 주인공 | `Heros/Rogue01.sad`, `Archer01.sad`, `Wizard01.sad` | `engine/WrappedAnim.js` (`loadAnimation`) | `characters/<직업>.png` + `.json` | ✅ 교체 (새 직업 5종: 견습기사·모험가·전사·궁수·세공사) |
 | 기본 직업·직업 변경 | `defaultJob.dat`, 직업 변경 메뉴 | `game/Hero.js`, `src/components/SystemPanel.jsx` | `manifest.json`의 `jobs`·`defaultJob`, 직업 변경 패널(`src/components/JobPanel.jsx`) | ✅ 교체 |
 | 길드 아이콘 | `custom/rs_guild_icon.png` | `game/Player.js` | — | 사용 안 함 |
 | 몬스터 | `monsters/*.sad`, `job2.dat` | `game/models/MonsterSource.js`, `game/actor/*` | `monsters/<몬스터>.png` + `.json`, `manifest.json`의 `monsters`, 맵의 점 오브젝트로 출현 위치 지정 (`jewel/Monster.js`, `jewel/Monsters.js`) | ✅ 교체 (새 몬스터 3종: 초록 젤리·돌껍질 게·보석 박쥐) |

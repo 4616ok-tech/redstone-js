@@ -133,7 +133,7 @@ export default class Combat {
             this.note("CP 부족", 0xffa94d);
             return false;
         }
-        if (skill.type === "heal" || skill.type === "self_area") {
+        if (skill.type === "heal" || skill.type === "self_area" || skill.type === "buff") {
             if (hero.attacking) hero.cancelAttack();
             this.castSkill(key, skill, null);
             return true;
@@ -274,6 +274,15 @@ export default class Combat {
         const amount = hero.heal(hero.maxHp * (skill.heal ?? 0.3) * rate);
         if (skill.effect) this.effects.anim(skill.effect, 0, 0, { follow: hero });
         addHitEffect(this.effects, { actor: hero, dx: 0, dy: -hero.bodyHeight * 0.6, effect: null, damage: amount, color: "green" });
+    }
+
+    /** 스킬 종류 buff: 정한 시간 동안 능력치가 오름 (스킬 레벨만큼 더 많이) */
+    buffHero(skill) {
+        const hero = this.hero;
+        const rate = skill.key ? hero.skillPowerRate(skill.key) : 1;
+        const stats = Object.fromEntries(Object.entries(skill.stats || {}).map(([k, v]) => [k, Math.round(v * rate * 10) / 10]));
+        hero.addBuff(skill.key, { name: skill.name, color: skill.color, stats, duration: skill.duration ?? 10 });
+        if (skill.effect) this.effects.anim(skill.effect, 0, 0, { follow: hero, tint: skill.tint ?? null, scale: skill.effectScale ?? 1 });
     }
 
     onMonsterKilled(monster) {

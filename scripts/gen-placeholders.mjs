@@ -209,6 +209,10 @@ const RUN_SWING = [1, 0, -1, 0];
 const RUN_BOB = [0, 1, 0, 1];
 
 export const OUTFITS = {
+    squire: {
+        tunic: "#3d5a9e", sleeve: "#9aa3ab", pants: "#2f3640", boot: "#5c6670", belt: "#6b4423",
+        hair: "#7a4b2a", head: "knightHelm", plume: "#4dabf7", back: "cape", cape: "#24427a", weapon: "spear",
+    },
     adventurer: {
         tunic: "#2f6db5", sleeve: "#24548c", pants: "#3d2b1f", boot: "#5a3a22", belt: "#6b4423",
         hair: "#5b3a29", head: "wizardHat", back: "pack", weapon: "dagger",
@@ -229,6 +233,7 @@ export const OUTFITS = {
 
 /** 보석 공명 모습: 옷 색이 바뀌고 몸 둘레가 빛남 */
 export const RESONANCE_OUTFITS = {
+    squire: { ...OUTFITS.squire, tunic: "#f1f3f5", sleeve: "#ced4da", cape: "#c99a2e", plume: "#ffe066", glow: "#ffe066" },
     adventurer: { ...OUTFITS.adventurer, tunic: "#2b9a66", sleeve: "#1f7a50", glow: "#8ce99a" },
     warrior: { ...OUTFITS.warrior, tunic: "#4a5560", sleeve: "#36404a", pants: "#2a2a30", glow: "#ff922b" },
     archer: { ...OUTFITS.archer, tunic: "#3b5bdb", sleeve: "#2f4ab0", hair: "#e9c46a", glow: "#ffd43b" },
@@ -260,7 +265,7 @@ const STEEL_DARK = hex("#6c757d");
 const GOLD = hex("#e9c46a");
 
 /** 등에 멘 물건. narrow: 옆에서 볼 때(폭이 좁게 보임) */
-const drawBackItem = (c, kind, x, y, OUT, narrow) => {
+const drawBackItem = (c, kind, x, y, OUT, narrow, cape = "#24427a") => {
     if (kind === "pack") {
         const w = narrow ? 10 : 14;
         c.oRect(x - w / 2, y - 6, w, 12, WOOD, OUT);
@@ -276,6 +281,13 @@ const drawBackItem = (c, kind, x, y, OUT, narrow) => {
         c.rect(x - 3, y - 16, 2, 4, hex("#ffffff"));
         c.rect(x - 1, y - 17, 2, 5, hex("#d94848"));
         c.rect(x + 1, y - 16, 2, 4, hex("#ffffff"));
+    }
+    else if (kind === "cape") {
+        const CAPE = hex(cape);
+        const w = narrow ? 7 : 12;
+        c.oPoly([[x - w + 2, y - 8], [x + w - 2, y - 8], [x + w + 1, y + 13], [x - w - 1, y + 13]], CAPE, OUT);
+        c.rect(x - w + 2, y - 8, (w - 2) * 2, 2, shade(CAPE, 1.25));
+        for (const k of [-0.4, 0.3]) line(c, x + k * w, y - 5, x + k * w * 1.2, y + 12, 1, shade(CAPE, 0.75));
     }
     else if (kind === "pickaxe") {
         c.oRect(x - 1, y - 12, 3, 22, WOOD, OUT);
@@ -308,6 +320,14 @@ const drawAttackArm = (c, outfit, fx, fy, pose, bob, OUT, SLEEVE, SKIN) => {
         line(c, hx, hy - 1, tx, ty, 4, OUT);
         line(c, hx, hy - 1, tx, ty, 2, STEEL);
         line(c, hx + px * 4, hy + py * 4, hx - px * 4, hy - py * 4, 2, GOLD);
+    } else if (weapon === "spear") {
+        const bx = hx - dx * 9, by = hy - dy * 9 + 1;
+        const tx = hx + dx * 20, ty = hy + dy * 20 - 2;
+        line(c, bx, by, tx, ty, 4, OUT);
+        line(c, bx, by, tx, ty, 2, WOOD);
+        const kx = tx + dx * 7, ky = ty + dy * 7;
+        c.oPoly([[tx + px * 3, ty + py * 3], [kx, ky], [tx - px * 3, ty - py * 3]], STEEL, OUT);
+        line(c, tx + px * 2, ty + py * 2, tx - px * 2, ty - py * 2, 1.5, hex(outfit.plume || "#e9c46a"));
     } else if (weapon === "dagger" && pose.holds) {
         const tx = hx + dx * 9, ty = hy + dy * 9 - 1;
         line(c, hx, hy, tx, ty, 3.5, OUT);
@@ -350,7 +370,11 @@ const drawHero = (outfit, dir, swing, bob, attack = null) => {
     c.ellipse(24, 57, 13, 4.5, [0, 0, 0, 0.33]);
 
     // 등에 멘 물건 (몸 뒤쪽)
-    if (sideways) drawBackItem(c, outfit.back, 24 - fx * 10, 39 - bob, OUT, true);
+    if (sideways) drawBackItem(c, outfit.back, 24 - fx * 10, 39 - bob, OUT, true, outfit.cape);
+    else if (toward && outfit.back === "cape") {
+        const CAPE = hex(outfit.cape);
+        c.oPoly([[12, 31 - bob], [36, 31 - bob], [38, 52 - bob], [10, 52 - bob]], CAPE, OUT);
+    }
     else if (toward && (outfit.back === "quiver" || outfit.back === "pickaxe")) {
         drawBackItem(c, outfit.back, 24 + (fx > 0.1 ? -12 : 12), 37 - bob, OUT, false);
     }
@@ -403,7 +427,7 @@ const drawHero = (outfit, dir, swing, bob, attack = null) => {
     if (!away) attackArm();
 
     // 등을 보일 때는 등에 멘 물건이 화면 쪽에 보임
-    if (away) drawBackItem(c, outfit.back, 24 - fx * 3, 38 - bob, OUT, false);
+    if (away) drawBackItem(c, outfit.back, 24 - fx * 3, 38 - bob, OUT, false, outfit.cape);
 
     // 머리: 구 표면의 법선으로 얼굴/머리카락 영역을 정함
     const hx = 24, hy = 21 - bob, r = 11;
@@ -452,7 +476,24 @@ const drawHero = (outfit, dir, swing, bob, attack = null) => {
         if (!toward) c.oRect(hx - fx * 10 - 1, hy - 6, 3, 5, BAND, OUT);
     }
 
-    for (const [ex, ey] of eyes) c.rect(ex - 1, ey, 2, 3, hex("#2b1d16"));
+    if (outfit.head === "knightHelm") {
+        const HELM = hex("#b8c0c8");
+        for (const [rad, color] of [[r + 2, OUT], [r + 1, HELM]])
+            for (let y = Math.floor(hy - rad); y <= Math.ceil(hy + rad); y++)
+                for (let x = Math.floor(hx - rad); x <= Math.ceil(hx + rad); x++) {
+                    const dx = x + 0.5 - hx, dy = y + 0.5 - hy;
+                    if (dx * dx + dy * dy > rad * rad) continue;
+                    c.blend(x, y, color === HELM && dx < -3 && dy < -4 ? shade(HELM, 1.15) : color === HELM && dy > 5 ? shade(HELM, 0.85) : color);
+                }
+        // 눈 구멍 (얼굴 쪽만)
+        if (!away) {
+            const vx = hx + fx * 4, w = side ? 6 : 14;
+            c.rect(vx - w / 2, hy - 2, w, 3, hex("#1c1f24"));
+            line(c, vx, hy + 2, vx, hy + 8, 1.5, shade(HELM, 0.7));
+        }
+        c.oPoly([[hx - 2, hy - r - 1], [hx + 2, hy - r - 1], [hx - fx * 10, hy - r - 10 - fy * 2], [hx - fx * 12, hy - r - 5]], hex(outfit.plume || "#4dabf7"), OUT);
+    }
+    else for (const [ex, ey] of eyes) c.rect(ex - 1, ey, 2, 3, hex("#2b1d16"));
     if (outfit.beard && !away) c.oEllipse(hx + fx * 5, hy + 7, side ? 4 : 6, 4, hex(outfit.beard), OUT);
 
     if (outfit.head === "bandana") {
@@ -933,6 +974,16 @@ const drawMissileArrow = () => {
     c.poly([[1, 2], [7, 4], [7, 6], [1, 8], [4, 5]], hex("#e63946"));
     return c;
 };
+const drawMissileLance = () => {
+    const c = new Canvas(44, 14);
+    c.ellipse(22, 7, 21, 6, hex("#ffe066", 0.25));
+    line(c, 3, 7, 32, 7, 3.5, FX_OUT);
+    line(c, 3, 7, 32, 7, 2, hex("#fff3bf"));
+    c.oPoly([[31, 3], [42, 7], [31, 11]], hex("#ffe066"), FX_OUT);
+    c.rect(32, 6, 7, 1, FX_WHITE);
+    line(c, 28, 3, 28, 11, 2, hex("#fab005"));
+    return c;
+};
 const drawMissileGem = () => {
     const c = new Canvas(18, 18);
     c.oPoly([[9, 2], [15, 9], [9, 16], [3, 9]], hex("#4cc9f0"), FX_OUT);
@@ -1056,6 +1107,36 @@ const drawHealFx = (t) => {
     return c;
 };
 
+/** 수호 태세: 푸른 방패막이 몸을 감쌌다가 흩어짐 (스킬 tint 로 색을 바꿈) */
+const drawGuardFx = (t) => {
+    const W = 96, H = 112, cx = 48, cy = 90;
+    const c = new Canvas(W, H);
+    const grow = Math.min(1, (t + 1) / 3);
+    const alpha = t < 5 ? 1 : 1 - (t - 4) / 4;
+    const rx = 34 * grow, ry = 46 * grow;
+    for (let y = Math.floor(cy - ry * 1.5); y <= cy + 8; y++)
+        for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
+            const u = (x + 0.5 - cx) / rx, v = (y + 0.5 - (cy - ry * 0.55)) / (ry * 0.95);
+            const d = u * u + v * v;
+            if (d > 1) continue;
+            c.blend(x, y, hex("#d0ebff", (d > 0.82 ? 0.7 : 0.14) * alpha));
+        }
+    c.ellipse(cx, cy, rx, 8 * grow, hex("#a5d8ff", 0.3 * alpha));
+    // 방패 무늬
+    if (t >= 1 && t <= 6) {
+        const sy = cy - 64, a = alpha * (t < 3 ? (t - 0.5) / 2.5 : 1);
+        c.oPoly([[cx - 9, sy], [cx + 9, sy], [cx + 9, sy + 10], [cx, sy + 18], [cx - 9, sy + 10]], hex("#e7f5ff", a), hex("#1864ab", a));
+        c.rect(cx - 1, sy + 3, 2, 11, hex("#4dabf7", a));
+        c.rect(cx - 5, sy + 6, 10, 2, hex("#4dabf7", a));
+    }
+    const rnd = makeRng(57);
+    for (let i = 0; i < 8; i++) {
+        const ang = rnd() * Math.PI * 2, x = cx + Math.cos(ang) * rx * 0.9, y = cy - ry * 0.5 + Math.sin(ang) * ry * 0.8 - t * 3;
+        c.rect(x - 1, y - 1, 2, 2, hex("#ffffff", alpha));
+    }
+    return c;
+};
+
 /** 레벨 업: 금빛 고리가 겹겹이 떠오름 */
 const drawLevelUp = (t) => {
     const W = 112, H = 160, cx = 56, cy = 146;
@@ -1143,6 +1224,8 @@ const makeEffectSheet = () => {
         { name: "missile_dagger", w: 24, h: 10, frames: [drawMissileDagger] },
         { name: "missile_arrow", w: 32, h: 10, frames: [drawMissileArrow] },
         { name: "missile_gem", w: 18, h: 18, frames: [drawMissileGem] },
+        { name: "missile_lance", w: 44, h: 14, frames: [drawMissileLance] },
+        { name: "guard", w: 96, h: 112, frames: range(8, drawGuardFx) },
         { name: "crystal_explosion", w: 192, h: 192, frames: range(10, drawCrystalExplosion) },
         { name: "shock", w: 192, h: 112, frames: range(8, drawShock) },
         { name: "whirl", w: 224, h: 128, frames: range(8, drawWhirl) },

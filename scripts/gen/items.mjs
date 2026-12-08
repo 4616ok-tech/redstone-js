@@ -41,6 +41,27 @@ const blade = ({ length, width, metal, guard, grip, pommel = guard, crystal = fa
     return c;
 };
 
+/** 창: 왼쪽 아래 → 오른쪽 위로 긴 자루와 창날 */
+const spear = ({ shaft, metal, band, crystal = false, wings = false }) => () => {
+    const c = new Canvas(ICON, ICON);
+    const bx = 4, by = 28, tx = 22, ty = 10;
+    line(c, bx, by, tx, ty, 4, OUT);
+    line(c, bx, by, tx, ty, 2, hex(shaft));
+    // 창날
+    c.oPoly([[19, 9], [29, 3], [23, 13]], hex(metal), OUT);
+    line(c, 21, 10, 27, 5, 1, crystal ? WHITE : shade(hex(metal), 1.3));
+    if (wings) {
+        c.oPoly([[18, 10], [17, 6], [21, 9]], hex(metal), OUT);
+        c.oPoly([[22, 14], [26, 15], [23, 11]], hex(metal), OUT);
+    }
+    // 띠
+    line(c, 18, 12, 21, 15, 3, OUT);
+    line(c, 18, 12, 21, 15, 1.5, hex(band));
+    c.oEllipse(bx, by, 1.6, 1.6, hex(band), OUT);
+    if (crystal) for (const [x, y] of [[25, 6], [22, 9]]) c.blend(x, y, hex("#ffffff", 0.9));
+    return c;
+};
+
 const bow = ({ wood, wrap, recurve = false, crystal = null }) => () => {
     const c = new Canvas(ICON, ICON);
     // 왼쪽 위 → 오른쪽 아래 대각선으로 놓인 활
@@ -309,6 +330,9 @@ const METAL = { bronze: "#c08a52", iron: "#9aa3ab", steel: "#cbd3da", silver: "#
 
 /** 아이콘 이름 → 그리기 함수 (순서대로 시트에 놓임) */
 export const ITEM_ICONS = {
+    spear_squire: spear({ shaft: "#a0743f", metal: METAL.iron, band: "#6b4423" }),
+    spear_order: spear({ shaft: "#5a3a22", metal: METAL.silver, band: "#4dabf7", wings: true }),
+    spear_crystal: spear({ shaft: "#4a3470", metal: METAL.crystal, band: "#b197fc", crystal: true, wings: true }),
     dagger_old: blade({ length: 13, width: 3, metal: METAL.bronze, guard: "#8b5a2b", grip: "#6b4226" }),
     dagger_steel: blade({ length: 14, width: 3, metal: METAL.steel, guard: "#e9c46a", grip: "#3a3a44" }),
     dagger_crystal: blade({ length: 15, width: 3, metal: METAL.crystal, guard: "#b197fc", grip: "#4a3470", crystal: true }),
