@@ -22,8 +22,9 @@ const DEFENSE_K = 40;
  *   missile?: string, speed?: number, effect?: string, hitEffect?: string, castingTime?: number, shake?: number,
  *   strikes?: number, strikeRadius?: number, duration?: number, period?: number, heal?: number,
  *   cp?: number, cooldown?: number, color?: string, sound?: string,
- *   element?: string,
- * }} SkillDef manifest.json 의 skills 항목 (직업의 basicAttack 도 같은 형식). element: 피해 원소 (없으면 물리)
+ *   element?: string, status?: { type: string, chance?: number, time?: number, power?: number },
+ * }} SkillDef manifest.json 의 skills 항목 (직업의 basicAttack 도 같은 형식).
+ *   element: 피해 원소 (없으면 물리), status: 맞을 때마다 chance(%) 로 거는 상태 이상 (time 초, power 는 종류마다 뜻이 다름)
  */
 
 /**
@@ -264,24 +265,60 @@ export default class Combat {
     }
 
     /**
+     * 상태 이상 걸기 (스킬의 status). 걸릴 확률은 계열 저항만큼 줄어듦
+     * @param {import("./Monster").default} monster
+     * @param {SkillDef["status"]} status
+     * @param {number} base 맞힌 피해 (저항 전, 치명타 포함). 중독 피해의 바탕
+     * @returns {boolean} 걸렸으면 true
+     */
+    applyStatus(monster, status, base = 0) {
+        const type = status?.type;
+        if (!type) return false;
+        const def = this.combatConfig.status?.[type];
+        if (!def) return false;
+        if (Math.random() * 100 >= (status.chance ?? 100) * (1 - monster.statusResist(def.family) / 100)) return false;
+        const had = !!monster.status[type];
+        const ok = monster.addStatus(type, { time: status.time ?? 2, power: status.power ?? 0, base });
+        if (ok && !had) this.effects.text(monster.x, monster.topY - 10, def.name || type, def.color, { size: 12, life: 0.7, rise: 18 });
+        return ok;
+    }
+
+    /**
+     * 지속 피해 한 박자 (Monster.updateStatus 가 부름). 치명타·밀어내기·CP·소리·번쩍임 없음, 작은 숫자
+     * @param {import("./Monster").default} monster
+     */
+    dotTick(monster, type, amount) {
+        if (!monster.alive) return;
+        const element = this.combatConfig.status?.[type]?.element ?? "physical";
+        const killed = monster.hit(amount, monster.x, monster.y, 0, { flash: false });
+        addHitEffect(this.effects, {
+            actor: monster, dx: 0, dy: -monster.height * monster.anchorY * 0.5,
+            effect: null, damage: amount, color: this.digitColor(element, false), small: true,
+        });
+        if (killed) this.onMonsterKilled(monster);
+    }
+
+    /**
      * 몬스터 한 마리를 때림 (원작 코드의 actor.strike → target.hit)
-     * 받는 피해 = max(1, round(피해 × (1 − 원소 저항/100)))
+     * 받는 피해 = max(1, round(피해 × (1 − 원소 저항/100) × 방어 약화 배율)). 빙결은 피해 전에 풀리고, 이 공격이 다시 걸 수 있음
      * @param {import("./Monster").default} monster
      * @param {{ amount: number, crit?: boolean } | number} hit rollDamage() 결과
      * @param {{ hitEffect?: string, knockback?: number, from?: { x: number, y: number } | null, skill?: SkillDef | null }} [options]
      */
     strike(monster, hit, { hitEffect = "hit", knockback = 0, from = null, skill = null } = {}) {
         if (!monster.alive) return;
+        monster.breakFreeze();
         const { amount: raw, crit, charge = 0 } = typeof hit === "number" ? { amount: hit, crit: false } : hit;
         if (charge) this.hero.gainCp((this.cpConfig.perHit ?? 3) * charge);
         const element = this.elementOf(skill);
-        const amount = Math.max(1, Math.round(raw * (1 - monster.resist(element) / 100)));
+        const amount = Math.max(1, Math.round(raw * (1 - monster.resist(element) / 100) * monster.damageTakenRate));
         const origin = from || this.hero;
         const killed = monster.hit(amount, origin.x, origin.y, knockback);
         const { dx, dy } = this.hitPoint(monster, monster.width, monster.height * monster.anchorY);
         addHitEffect(this.effects, { actor: monster, dx, dy, effect: hitEffect, damage: amount, color: this.digitColor(element, crit), big: crit });
         this.game.sound?.play(crit ? "crit" : "hit");
         if (killed) this.onMonsterKilled(monster);
+        else this.applyStatus(monster, skill?.status, raw);
     }
 
     /** 범위 안의 몬스터를 모두 때림 */
@@ -330,7 +367,7 @@ export default class Combat {
             this.effects.text(hero.x, hero.y - hero.bodyHeight - 4, "MISS", 0xdee2e6, { size: 13, life: 0.7, rise: 20 });
             return;
         }
-        const raw = (monster.def.attack ?? 5) * variance();
+        const raw = (monster.def.attack ?? 5) * variance() * monster.damageDealtRate;
         const damage = Math.max(1, Math.round(raw * DEFENSE_K / (DEFENSE_K + Math.max(0, hero.defense ?? 0))));
         const { dx, dy } = this.hitPoint(hero, 24, hero.bodyHeight);
         addHitEffect(this.effects, { actor: hero, dx, dy, effect: "hit", damage, color: "red" });

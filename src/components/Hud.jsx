@@ -45,6 +45,13 @@ const styles = {
         fontSize: 10,
         fontWeight: "normal",
     },
+    statuses: {
+        display: "flex",
+        flexWrap: "wrap",
+        justifyContent: "center",
+        gap: 3,
+        marginBottom: 3,
+    },
     slots: {
         display: "flex",
         gap: 4,
@@ -112,6 +119,17 @@ const Bar = ({ label, value, max, color, id }) => (
         </span>
     </div>
 );
+
+/** 대상·우두머리 창의 상태 이상 칸 (예: "기절 1", "중독×3 2") */
+const StatusRow = ({ statuses }) => (statuses?.length ? (
+    <div style={styles.statuses}>
+        {statuses.map(st => (
+            <span key={st.type} data-status={st.type} style={{ ...styles.buff, marginLeft: 0, borderColor: st.color || "#fff", color: st.color || "#fff" }}>
+                {st.name}{st.stacks > 1 ? `×${st.stacks}` : ""} {Math.ceil(st.remaining)}
+            </span>
+        ))}
+    </div>
+) : null);
 
 /** 단축 칸으로 끌어다 놓은 것 → 칸에 넣을 내용 */
 const dropEntry = (data) => {
@@ -272,12 +290,14 @@ export default function Hud() {
             {hud.boss && (
                 <div id="hud-boss" style={styles.boss}>
                     <div style={{ marginBottom: 3, fontWeight: "bold", color: "#d0bfff" }}>{hud.boss.name}</div>
+                    <StatusRow statuses={hud.boss.statuses} />
                     <Bar label="HP" value={hud.boss.hp} max={hud.boss.maxHp} color="#9775fa" />
                 </div>
             )}
             {hud.target && (
                 <div id="hud-target" style={styles.target}>
                     <div style={{ marginBottom: 3 }}>{hud.target.name}</div>
+                    <StatusRow statuses={hud.target.statuses} />
                     <Bar label="HP" value={hud.target.hp} max={hud.target.maxHp} color="#ef476f" />
                 </div>
             )}

@@ -249,7 +249,17 @@
       "poison": {"name": "독", "color": "#da77f2", "digits": "poison"}
     },
     "resistCap": 75,
-    "resistFloor": -100
+    "resistFloor": -100,
+    "statusFamilies": {"control": "행동 제한", "weaken": "약화", "erosion": "침식"},
+    "statusResistCap": 90,
+    "status": {
+      "freeze": {"name": "빙결", "family": "control", "color": "#66d9e8", "tint": "#7ee8ff"},
+      "stun": {"name": "기절", "family": "control", "color": "#ffd43b", "tint": "#fff3a0"},
+      "poison": {"name": "중독", "family": "erosion", "element": "poison", "color": "#da77f2", "tint": "#e0a8f5", "tick": 0.5, "maxStacks": 5},
+      "armor_down": {"name": "방어 약화", "family": "weaken", "color": "#ff922b", "tint": "#ffb38a", "maxPower": 50, "clearedBy": ["defense"]},
+      "attack_down": {"name": "공격 약화", "family": "weaken", "color": "#ff6b6b", "tint": "#adadad", "maxPower": 50, "clearedBy": ["attack", "attackRate"]},
+      "slow": {"name": "둔화", "family": "weaken", "color": "#748ffc", "tint": "#8fa8ff", "maxPower": 60, "clearedBy": ["speed", "attackSpeed"]}
+    }
   },
   "startGold": 20,
   "startItems": [
@@ -658,6 +668,7 @@
       "attackRange": 45,
       "attackCooldown": 1.6,
       "resist": {"ice": 25, "lightning": -25},
+      "statusResist": {"weaken": 25},
       "exp": 12,
       "respawn": 12,
       "gold": [3, 8],
@@ -726,6 +737,7 @@
       "attackRange": 45,
       "attackCooldown": 1.1,
       "resist": {"fire": -25, "ice": 25},
+      "statusResist": {"control": 25},
       "exp": 35,
       "respawn": 14,
       "gold": [8, 18],
@@ -749,6 +761,7 @@
       "attackRange": 70,
       "attackCooldown": 2.0,
       "resist": {"fire": 25, "ice": -25, "lightning": 25, "poison": 50},
+      "statusResist": {"control": 50, "weaken": 25},
       "exp": 600,
       "respawn": 90,
       "gold": [150, 250],

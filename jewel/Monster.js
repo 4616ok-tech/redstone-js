@@ -1,5 +1,6 @@
 import * as PIXI from "pixi.js";
 
+import { toColor } from "./Effects";
 import ResourceManager from "./ResourceManager";
 
 /**
@@ -8,19 +9,25 @@ import ResourceManager from "./ResourceManager";
  *   hp?: number, attack?: number, speed?: number,
  *   aggressive?: boolean, flying?: boolean,
  *   aggroRange?: number, attackRange?: number, attackCooldown?: number,
- *   resist?: Record<string, number>,
+ *   resist?: Record<string, number>, statusResist?: Record<string, number>,
  *   exp?: number, respawn?: number,
- * }} MonsterDef manifest.json 의 monsters 항목. resist: 원소 → 저항 % (음수는 약점)
+ * }} MonsterDef manifest.json 의 monsters 항목.
+ *   resist: 원소 → 저항 % (음수는 약점), statusResist: 상태 이상 계열 → 저항 % (걸릴 확률과 지속 시간을 둘 다 줄임)
  */
 
-/** manifest.json 의 combat (원소, 저항 한계) */
+/** manifest.json 의 combat (원소, 저항 한계, 상태 이상) */
 const combatConfig = () => ResourceManager.manifest?.combat || {};
+/** 상태 이상 종류. manifest 의 키 순서가 표시 우선순위 (덧칠, 아이콘, HUD) */
+const statusOrder = () => Object.keys(combatConfig().status || {});
 
 /** 처음 자리(집)에서 이만큼 안에서 돌아다님 */
 const WANDER_RADIUS = 120;
 /** 집에서 이만큼 멀어지면 쫓기를 그만두고 돌아감 */
 const LEASH_RANGE = 500;
 const HIT_FLASH = 0.12;
+/** 상태 이상 아이콘 간격, HP 막대 위 높이 */
+const STATUS_ICON_GAP = 11;
+const STATUS_ICON_RISE = 8;
 const KNOCKBACK_TIME = 0.15;
 /** 쓰러진 뒤 그 자리에 남아 있는 시간, 사라지는 시간 */
 const CORPSE_TIME = 1.2;
@@ -38,6 +45,9 @@ const dist = (ax, ay, bx, by) => Math.hypot(bx - ax, by - ay);
  * 상태: idle(쉬기) → wander(돌아다니기) → chase(쫓기/공격) → return(집으로 돌아가기) → dead(쓰러짐)
  */
 export default class Monster {
+    /** 상태 이상 아이콘 텍스처 (종류 → 텍스처). Game 이 이펙트 시트를 불러온 뒤 채움 */
+    static statusTextures = {};
+
     /**
      * @param {string} type
      * @param {MonsterDef} def
@@ -66,6 +76,12 @@ export default class Monster {
         this.respawnTimer = 0;
         this.spawnFade = 0;
         this.targeted = false;
+        /**
+         * 상태 이상. stun·freeze: { time }, slow·armor_down·attack_down: { power, time },
+         * poison: { stacks: [{ dps, ticks }], acc }
+         */
+        this.status = {};
+        this.statusKey = "";
 
         this.container = new PIXI.Container();
         this.sprite = new PIXI.AnimatedSprite(sheet.animations.idle);
@@ -82,8 +98,10 @@ export default class Monster {
         this.hpBar = new PIXI.Graphics();
         this.hpBar.y = -this.height * ay - 6;
         this.hpBar.visible = false;
+        this.statusIcons = new PIXI.Container();
+        this.statusIcons.y = this.hpBar.y - STATUS_ICON_RISE;
 
-        this.container.addChild(this.sprite, this.hpBar);
+        this.container.addChild(this.sprite, this.hpBar, this.statusIcons);
         this.sync();
     }
 
@@ -127,6 +145,165 @@ export default class Monster {
         return Math.max(c.resistFloor ?? -100, Math.min(c.resistCap ?? 75, value));
     }
 
+    // ------------------------------------------------------------ 상태 이상
+
+    /** 상태 이상 계열 저항 % (0 ~ combat.statusResistCap) */
+    statusResist(family) {
+        const value = this.def.statusResist?.[family] ?? 0;
+        return Math.max(0, Math.min(combatConfig().statusResistCap ?? 90, value));
+    }
+
+    /**
+     * 상태 이상 걸기. 지속 시간은 계열 저항만큼 줄어듦 (세기는 그대로)
+     * - 행동 제한(stun, freeze): 남은 시간과 새 시간 중 긴 쪽
+     * - 약화(slow, armor_down, attack_down): 센 것 하나만 (세기가 크면 바꿈, 같으면 시간만 긴 쪽, 작으면 무시)
+     * - 중독(poison): 겹마다 따로, 최대 maxStacks 겹. 가득 차면 남은 횟수가 가장 적은 겹을 새 겹으로
+     * @param {string} type
+     * @param {{ time?: number, power?: number, base?: number }} options base: 중독의 바탕 피해 (맞힌 피해)
+     * @returns {boolean} 걸렸거나 늘어났으면 true
+     */
+    addStatus(type, { time = 0, power = 0, base = 0 } = {}) {
+        const def = combatConfig().status?.[type];
+        if (!def || !this.alive || this.state === "return") return false;
+        time *= 1 - this.statusResist(def.family) / 100;
+        if (!(time > 0)) return false;
+        const cur = this.status[type];
+        let changed = false;
+        if (def.family === "control") {
+            if (!cur || time > cur.time) {
+                this.status[type] = { time };
+                changed = true;
+            }
+        } else if (def.family === "weaken") {
+            power = Math.min(power, def.maxPower ?? power);
+            if (!(power > 0)) return false;
+            if (!cur || power > cur.power) {
+                this.status[type] = { power, time };
+                changed = true;
+            } else if (power === cur.power && time > cur.time) {
+                cur.time = time;
+                changed = true;
+            }
+        } else if (type === "poison") {
+            const tick = def.tick ?? 0.5;
+            const stack = { dps: base * power / 100, ticks: Math.max(1, Math.round(time / tick)) };
+            const poison = cur || (this.status.poison = { stacks: [], acc: 0 });
+            if (poison.stacks.length < (def.maxStacks ?? 5)) poison.stacks.push(stack);
+            else {
+                let least = 0;
+                poison.stacks.forEach((s, i) => { if (s.ticks < poison.stacks[least].ticks) least = i; });
+                poison.stacks[least] = stack;
+            }
+            changed = true;
+        }
+        this.refreshLook();
+        return changed;
+    }
+
+    clearStatus() {
+        this.status = {};
+        this.refreshLook();
+    }
+
+    /** 빙결은 직접 맞으면 풀림 */
+    breakFreeze() {
+        if (!this.status.freeze) return;
+        delete this.status.freeze;
+        this.refreshLook();
+    }
+
+    /** 둔화: 이동 속도·공격 간격 충전·애니메이션 속도 배율 */
+    get moveRate() {
+        return 1 - (this.status.slow?.power ?? 0) / 100;
+    }
+
+    /** 기절·빙결: 움직이지도 공격하지도 못함 */
+    get disabled() {
+        return !!(this.status.stun || this.status.freeze);
+    }
+
+    /** 방어 약화: 받는 피해 배율 */
+    get damageTakenRate() {
+        return 1 + (this.status.armor_down?.power ?? 0) / 100;
+    }
+
+    /** 공격 약화: 주는 피해 배율 */
+    get damageDealtRate() {
+        return 1 - (this.status.attack_down?.power ?? 0) / 100;
+    }
+
+    /** 화면 표시용 상태 목록 (우선순위 순) */
+    statusList() {
+        const defs = combatConfig().status || {};
+        return statusOrder().filter(type => this.status[type]).map(type => {
+            const st = this.status[type], def = defs[type];
+            const stacks = st.stacks ? st.stacks.length : 1;
+            const remaining = st.stacks ? Math.max(...st.stacks.map(s => s.ticks)) * (def.tick ?? 0.5) - st.acc : st.time;
+            return { type, name: def.name || type, color: def.color, stacks, remaining: Math.max(0, remaining) };
+        });
+    }
+
+    /**
+     * 상태 이상 시간 흐름과 중독 피해 (살아 있을 때 update 맨 앞에서)
+     * @param {number} dt
+     * @param {{ onDot?: (m: Monster, type: string, amount: number) => void }} ctx
+     */
+    updateStatus(dt, ctx) {
+        let ended = false;
+        for (const type of Object.keys(this.status)) {
+            const st = this.status[type];
+            if (st.stacks) continue;
+            st.time -= dt;
+            if (st.time <= 0) {
+                delete this.status[type];
+                ended = true;
+            }
+        }
+        const poison = this.status.poison;
+        if (poison) {
+            const def = combatConfig().status?.poison || {};
+            const tick = def.tick ?? 0.5;
+            poison.acc += dt;
+            while (poison.acc >= tick && poison.stacks.length) {
+                poison.acc -= tick;
+                const dps = poison.stacks.reduce((sum, s) => sum + s.dps, 0);
+                const amount = Math.max(1, Math.round(dps * tick * (1 - this.resist(def.element ?? "poison") / 100) * this.damageTakenRate));
+                ctx.onDot?.(this, "poison", amount);
+                if (!this.alive) return;
+                poison.stacks.forEach(s => s.ticks--);
+                poison.stacks = poison.stacks.filter(s => s.ticks > 0);
+            }
+            if (!poison.stacks.length) {
+                delete this.status.poison;
+                ended = true;
+            }
+        }
+        if (ended) this.refreshLook();
+    }
+
+    /** 덧칠(맞은 번쩍임 → 상태 이상 우선순위), 애니메이션 속도, 상태 아이콘 */
+    refreshLook() {
+        const defs = combatConfig().status || {};
+        const types = statusOrder().filter(type => this.status[type]);
+        if (this.flashTimer > 0) this.sprite.tint = 0xff7070;
+        else this.sprite.tint = types.length ? toColor(defs[types[0]].tint) : 0xffffff;
+        if (this.alive) this.sprite.animationSpeed = this.status.freeze ? 0 : 0.12 * this.moveRate;
+        const key = this.alive ? types.join(",") : "";
+        if (key !== this.statusKey) {
+            this.statusKey = key;
+            this.statusIcons.removeChildren().forEach(c => c.destroy());
+            const shown = this.alive ? types.filter(type => Monster.statusTextures[type]) : [];
+            shown.forEach((type, i) => {
+                const icon = new PIXI.Sprite(Monster.statusTextures[type]);
+                icon.anchor.set(0.5);
+                icon.name = type;
+                icon.x = (i - (shown.length - 1) / 2) * STATUS_ICON_GAP;
+                this.statusIcons.addChild(icon);
+            });
+        }
+        this.statusIcons.visible = this.alive;
+    }
+
     contains(px, py, padding = 6) {
         if (!this.alive) return false;
         const left = this.x - this.width / 2 - padding;
@@ -138,10 +315,10 @@ export default class Monster {
      * 공격받음
      * @returns {boolean} 이 공격으로 쓰러졌으면 true
      */
-    hit(damage, fromX, fromY, knockback = 0) {
+    hit(damage, fromX, fromY, knockback = 0, { flash = true } = {}) {
         if (!this.alive) return false;
         this.hp -= damage;
-        this.flashTimer = HIT_FLASH;
+        if (flash) this.flashTimer = HIT_FLASH;
         if (knockback > 0) {
             const d = dist(fromX, fromY, this.x, this.y) || 1;
             this.knockVX = (this.x - fromX) / d * knockback / KNOCKBACK_TIME;
@@ -165,7 +342,9 @@ export default class Monster {
 
     /** 주인공이 쓰러졌을 때 등: 싸움을 그만두고 집으로 */
     calm() {
-        if (this.state === "chase") this.state = "return";
+        if (this.state !== "chase") return;
+        this.state = "return";
+        this.clearStatus();
     }
 
     die() {
@@ -175,7 +354,8 @@ export default class Monster {
         this.respawnTimer = this.def.respawn ?? 10;
         this.knockTimer = 0;
         this.flashTimer = 0;
-        this.sprite.tint = 0xffffff;
+        this.status = {};
+        this.refreshLook();
         this.hpBar.visible = false;
         const die = this.sheet.animations.die;
         if (die?.length) {
@@ -201,20 +381,29 @@ export default class Monster {
         this.sprite.animationSpeed = 0.12;
         this.anim = null;
         this.setAnim("idle");
+        this.clearStatus();
     }
 
     /**
      * @param {number} dt 초
-     * @param {{ map: import("./FieldMap").default, hero: import("./Hero").default, onAttack: (m: Monster) => void }} ctx
+     * @param {{
+     *   map: import("./FieldMap").default, hero: import("./Hero").default, onAttack: (m: Monster) => void,
+     *   onDot?: (m: Monster, type: string, amount: number) => void,
+     * }} ctx
      */
     update(dt, ctx) {
-        this.attackTimer = Math.max(0, this.attackTimer - dt);
-
         if (this.state === "dead") {
+            this.attackTimer = Math.max(0, this.attackTimer - dt);
             this.deadTime += dt;
             this.container.alpha = Math.max(0, Math.min(1, 1 - (this.deadTime - this.corpseTime) / DEATH_FADE));
             this.respawnTimer -= dt;
             if (this.respawnTimer <= 0) this.respawn();
+            this.sync();
+            return;
+        }
+
+        this.updateStatus(dt, ctx);
+        if (!this.alive) {
             this.sync();
             return;
         }
@@ -229,6 +418,15 @@ export default class Monster {
             this.knockTimer -= t;
             this.moveBy(this.knockVX * t, this.knockVY * t, ctx.map);
         }
+
+        // 기절·빙결: 밀려나기만 하고 아무것도 못 함 (기절은 서 있는 그림, 빙결은 그림이 멈춤)
+        if (this.disabled) {
+            if (this.status.stun && !this.status.freeze) this.setAnim("idle");
+            this.endUpdate(dt);
+            return;
+        }
+        const rate = this.moveRate;
+        this.attackTimer = Math.max(0, this.attackTimer - dt * rate);
 
         const hero = ctx.hero;
         const heroAlive = !!hero?.alive;
@@ -260,7 +458,7 @@ export default class Monster {
                     this.provoke();
                     break;
                 }
-                const arrived = this.moveToward(this.wanderX, this.wanderY, this.speed * 0.5 * dt, ctx.map);
+                const arrived = this.moveToward(this.wanderX, this.wanderY, this.speed * 0.5 * rate * dt, ctx.map);
                 moving = !arrived;
                 if (arrived) {
                     this.state = "idle";
@@ -272,6 +470,7 @@ export default class Monster {
             case "chase":
                 if (!heroAlive || dHome > LEASH_RANGE) {
                     this.state = "return";
+                    this.clearStatus();
                     break;
                 }
                 if (dHero <= (def.attackRange ?? 40)) {
@@ -282,7 +481,7 @@ export default class Monster {
                         ctx.onAttack(this);
                     }
                 } else {
-                    this.moveToward(hero.x, hero.y, this.speed * dt, ctx.map);
+                    this.moveToward(hero.x, hero.y, this.speed * rate * dt, ctx.map);
                     moving = true;
                 }
                 break;
@@ -301,11 +500,14 @@ export default class Monster {
         }
 
         this.setAnim(moving ? "move" : "idle");
+        this.endUpdate(dt);
+    }
 
+    /** 맞은 번쩍임·덧칠, 공격 튀어나감, 위치 */
+    endUpdate(dt) {
         if (this.flashTimer > 0) this.flashTimer -= dt;
-        this.sprite.tint = this.flashTimer > 0 ? 0xff7070 : 0xffffff;
+        this.refreshLook();
         if (this.lungeTimer > 0) this.lungeTimer = Math.max(0, this.lungeTimer - dt);
-
         this.sync();
     }
 

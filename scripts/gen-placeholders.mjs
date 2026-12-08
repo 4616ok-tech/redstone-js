@@ -1324,6 +1324,104 @@ const drawDigit = (n, [top, bottom, outline]) => {
     return c;
 };
 
+/**
+ * 상태 이상 아이콘 (10×10, 몬스터 HP 막대 위). 10px 에서 선이 뭉개지지 않도록 점 그림으로 그리고, 둘레에 FX_OUT 테두리를 둠
+ * 빙결: 눈송이, 기절: 네 꼭지 별, 중독: 물방울, 방어 약화: 금 간 방패, 공격 약화: 부러진 칼, 둔화: 아래 갈매기표 둘
+ * 글자: "." 빈칸, "o" 테두리색(안쪽 금), 나머지는 palette 의 색
+ */
+const pixelIcon = (rows, palette) => {
+    const c = new Canvas(10, 10);
+    const at = (x, y) => rows[y]?.[x] ?? ".";
+    for (let y = 0; y < 10; y++)
+        for (let x = 0; x < 10; x++) {
+            if (at(x, y) !== ".") continue;
+            let edge = false;
+            for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (palette[at(x + dx, y + dy)]) edge = true;
+            if (edge) c.rect(x, y, 1, 1, FX_OUT);
+        }
+    for (let y = 0; y < 10; y++)
+        for (let x = 0; x < 10; x++) {
+            const ch = at(x, y);
+            if (ch === "o") c.rect(x, y, 1, 1, FX_OUT);
+            else if (palette[ch]) c.rect(x, y, 1, 1, palette[ch]);
+        }
+    return c;
+};
+const STATUS_ICONS = {
+    freeze: () => pixelIcon([
+        "..........",
+        ".a..aa..a.",
+        "..a.aa.a..",
+        "...aaaa...",
+        ".aaawwaaa.",
+        ".aaawwaaa.",
+        "...aaaa...",
+        "..a.aa.a..",
+        ".a..aa..a.",
+        "..........",
+    ], { a: hex("#66d9e8"), w: FX_WHITE }),
+    stun: () => pixelIcon([
+        "..........",
+        "....aa....",
+        "....aa....",
+        "...aaaa...",
+        ".aaawwaaa.",
+        ".aaawwaaa.",
+        "...aaaa...",
+        "....aa....",
+        "....aa....",
+        "..........",
+    ], { a: hex("#ffd43b"), w: FX_WHITE }),
+    poison: () => pixelIcon([
+        "..........",
+        "....aa....",
+        "...aaaa...",
+        "...aaaa...",
+        "..aaaaaa..",
+        "..abaaaa..",
+        "..abaaaa..",
+        "..aaaaaa..",
+        "...aaaa...",
+        "..........",
+    ], { a: hex("#be4bdb"), b: hex("#eebefa") }),
+    armor_down: () => pixelIcon([
+        "..........",
+        ".aaaaaaaa.",
+        ".aaaaaoaa.",
+        ".aaaaoaaa.",
+        ".aaaoaaaa.",
+        ".aaoaaaaa.",
+        "..aoaaaa..",
+        "...aaaa...",
+        "....aa....",
+        "..........",
+    ], { a: hex("#ff922b") }),
+    attack_down: () => pixelIcon([
+        "..........",
+        "........a.",
+        ".......a..",
+        "......a...",
+        "..........",
+        "..a.a.....",
+        "...a......",
+        "..a.a.....",
+        ".a........",
+        "..........",
+    ], { a: hex("#ff6b6b") }),
+    slow: () => pixelIcon([
+        "..........",
+        ".a......a.",
+        "..a....a..",
+        "...a..a...",
+        "....aa....",
+        ".a......a.",
+        "..a....a..",
+        "...a..a...",
+        "....aa....",
+        "..........",
+    ], { a: hex("#748ffc") }),
+};
+
 const makeEffectSheet = () => {
     const range = (n, f) => Array.from({ length: n }, (_, i) => () => f(i));
     const groups = [
@@ -1346,6 +1444,10 @@ const makeEffectSheet = () => {
     ];
     for (const [key, colors] of Object.entries(DIGIT_COLORS)) {
         groups.push({ name: `digit_${key}`, w: 12, h: 16, frames: range(10, n => drawDigit(n, colors)) });
+    }
+    // 숫자 다음에 (기존 프레임 위치가 바뀌지 않게)
+    for (const [key, draw] of Object.entries(STATUS_ICONS)) {
+        groups.push({ name: `status_${key}`, w: 10, h: 10, frames: [draw] });
     }
     const { sheet, frames, animations } = packSheet(groups);
     const json = {

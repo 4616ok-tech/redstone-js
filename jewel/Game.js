@@ -9,6 +9,7 @@ import GroundItems from "./GroundItems";
 import Hero from "./Hero";
 import ItemActions from "./ItemActions";
 import Items, { slotsForKind } from "./Items";
+import Monster from "./Monster";
 import Monsters from "./Monsters";
 import Npcs, { TALK_RANGE } from "./Npcs";
 import Quests from "./Quests";
@@ -125,6 +126,9 @@ class Game {
 
             updateDisplayLog("loading-status", "이펙트를 불러오는 중…");
             await this.effects.load(manifest.effects);
+            // 몬스터 머리 위 상태 이상 아이콘 (effects 시트의 status_<종류>)
+            Monster.statusTextures = Object.fromEntries(Object.keys(manifest.combat?.status || {})
+                .map(type => [type, this.effects.sheet?.textures[`status_${type}`]]));
 
             updateDisplayLog("loading-status", "아이템을 불러오는 중…");
             await Items.load(manifest.items);
@@ -571,8 +575,8 @@ class Game {
                 };
             }),
             quests: this.quests.tracked(),
-            target: target && target !== boss && { name: target.name, hp: Math.max(0, Math.ceil(target.hp)), maxHp: target.maxHp },
-            boss: boss && { name: boss.name, hp: Math.max(0, Math.ceil(boss.hp)), maxHp: boss.maxHp },
+            target: target && target !== boss && { name: target.name, hp: Math.max(0, Math.ceil(target.hp)), maxHp: target.maxHp, statuses: target.statusList() },
+            boss: boss && { name: boss.name, hp: Math.max(0, Math.ceil(boss.hp)), maxHp: boss.maxHp, statuses: boss.statusList() },
         };
     }
 
@@ -697,6 +701,7 @@ class Game {
             map: this.map,
             hero,
             onAttack: (monster) => this.combat.monsterAttacksHero(monster),
+            onDot: (monster, type, amount) => this.combat.dotTick(monster, type, amount),
         });
         this.saveTimer += dt;
         if (this.saveTimer >= AUTOSAVE_INTERVAL) {

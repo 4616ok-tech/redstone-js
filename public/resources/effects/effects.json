@@ -3699,6 +3699,126 @@
         "w": 12,
         "h": 16
       }
+    },
+    "status_freeze": {
+      "frame": {
+        "x": 0,
+        "y": 1496,
+        "w": 10,
+        "h": 10
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 10,
+        "h": 10
+      },
+      "sourceSize": {
+        "w": 10,
+        "h": 10
+      }
+    },
+    "status_stun": {
+      "frame": {
+        "x": 0,
+        "y": 1506,
+        "w": 10,
+        "h": 10
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 10,
+        "h": 10
+      },
+      "sourceSize": {
+        "w": 10,
+        "h": 10
+      }
+    },
+    "status_poison": {
+      "frame": {
+        "x": 0,
+        "y": 1516,
+        "w": 10,
+        "h": 10
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 10,
+        "h": 10
+      },
+      "sourceSize": {
+        "w": 10,
+        "h": 10
+      }
+    },
+    "status_armor_down": {
+      "frame": {
+        "x": 0,
+        "y": 1526,
+        "w": 10,
+        "h": 10
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 10,
+        "h": 10
+      },
+      "sourceSize": {
+        "w": 10,
+        "h": 10
+      }
+    },
+    "status_attack_down": {
+      "frame": {
+        "x": 0,
+        "y": 1536,
+        "w": 10,
+        "h": 10
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 10,
+        "h": 10
+      },
+      "sourceSize": {
+        "w": 10,
+        "h": 10
+      }
+    },
+    "status_slow": {
+      "frame": {
+        "x": 0,
+        "y": 1546,
+        "w": 10,
+        "h": 10
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 10,
+        "h": 10
+      },
+      "sourceSize": {
+        "w": 10,
+        "h": 10
+      }
     }
   },
   "animations": {
@@ -3936,6 +4056,24 @@
       "digit_c7",
       "digit_c8",
       "digit_c9"
+    ],
+    "status_freeze": [
+      "status_freeze"
+    ],
+    "status_stun": [
+      "status_stun"
+    ],
+    "status_poison": [
+      "status_poison"
+    ],
+    "status_armor_down": [
+      "status_armor_down"
+    ],
+    "status_attack_down": [
+      "status_attack_down"
+    ],
+    "status_slow": [
+      "status_slow"
     ]
   },
   "meta": {
@@ -3943,7 +4081,7 @@
     "format": "RGBA8888",
     "size": {
       "w": 1920,
-      "h": 1496
+      "h": 1556
     },
     "scale": "1"
   }

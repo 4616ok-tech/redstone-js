@@ -111,6 +111,11 @@ export default class Hero {
         this.cooldowns = {};
         /** 잠깐 붙는 능력치 (스킬 종류 buff). 이름 → { name, color, stats, time, duration } */
         this.buffs = {};
+        /**
+         * 약화 상태 이상 (slow, armor_down, attack_down) → { power, time }. 버프 다음에 능력치에 적용.
+         * 직업을 바꿔도 남고 쓰러지면 지움. 같은 능력치를 올리는 버프를 걸면 풀림 (combat.status.*.clearedBy)
+         */
+        this.weakens = {};
         this.basicTimer = 0;
         /** 몬스터를 눌러 공격을 시작했으면, 마우스를 떼기 전까지 마우스로 움직이지 않음 */
         this.suppressMouseMove = false;
@@ -342,6 +347,14 @@ export default class Hero {
                 else if (stat in s) s[stat] += value;
             }
         }
+        // 약화 (버프 다음에): 둔화 이동·공격 속도 −p%, 공격 약화 공격력 −p%, 방어 약화 방어력 × (1 − p/100)
+        const weak = this.weakens || {};
+        if (weak.slow) {
+            s.speed -= weak.slow.power;
+            s.attackSpeed -= weak.slow.power;
+        }
+        if (weak.attack_down) attackRate -= weak.attack_down.power;
+        if (weak.armor_down) s.defense *= 1 - weak.armor_down.power / 100;
         s.attack *= 1 + attackRate / 100;
         s.crit = Math.min(60, s.crit);
         s.evade = Math.min(50, s.evade);
@@ -452,6 +465,7 @@ export default class Hero {
         this.flashTimer = HIT_FLASH;
         if (this.hp > 0) return false;
         this.alive = false;
+        this.weakens = {};
         this.intent = null;
         this.attackAnim = null;
         this.setState("stand", this.direction);
@@ -469,7 +483,30 @@ export default class Hero {
         const pair = this.pairedSkill(key);
         if (pair && pair !== key) delete this.buffs[pair];
         this.buffs[key] = { name, color, stats, duration, time: duration };
+        // 같은 능력치를 올리는 버프는 그 약화를 지움 (공격 버프 → 공격 약화 등)
+        const defs = ResourceManager.manifest?.combat?.status || {};
+        for (const type of Object.keys(this.weakens)) {
+            if ((defs[type]?.clearedBy || []).some(stat => (stats?.[stat] ?? 0) > 0)) delete this.weakens[type];
+        }
         this.recalcStats();
+    }
+
+    /**
+     * 약화 걸기 (몬스터와 같은 겹침 규칙: 센 것 하나만, 같으면 시간만 긴 쪽, 작으면 무시)
+     * @param {"slow" | "armor_down" | "attack_down"} type
+     * @returns {boolean} 걸렸거나 늘어났으면 true
+     */
+    addWeaken(type, { time = 0, power = 0 } = {}) {
+        const def = ResourceManager.manifest?.combat?.status?.[type];
+        if (!this.alive || def?.family !== "weaken" || !(time > 0)) return false;
+        power = Math.min(power, def.maxPower ?? power);
+        if (!(power > 0)) return false;
+        const cur = this.weakens[type];
+        if (!cur || power > cur.power) this.weakens[type] = { power, time };
+        else if (power === cur.power && time > cur.time) cur.time = time;
+        else return false;
+        this.recalcStats();
+        return true;
     }
 
     /** 같은 자리의 기본 ↔ 공명 스킬 (skills 의 i 번째 ↔ resonance.skills 의 i 번째). 없으면 null */
@@ -579,11 +616,13 @@ export default class Hero {
             this.cooldowns[key] = Math.max(0, this.cooldowns[key] - dt);
         }
         let buffEnded = false;
-        for (const key in this.buffs) {
-            this.buffs[key].time -= dt;
-            if (this.buffs[key].time <= 0) {
-                delete this.buffs[key];
-                buffEnded = true;
+        for (const list of [this.buffs, this.weakens]) {
+            for (const key in list) {
+                list[key].time -= dt;
+                if (list[key].time <= 0) {
+                    delete list[key];
+                    buffEnded = true;
+                }
             }
         }
         if (buffEnded) this.recalcStats();
