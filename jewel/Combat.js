@@ -265,14 +265,7 @@ export default class Combat {
         this.game.onMonsterKilled?.(monster);
 
         const exp = monster.def.exp ?? 0;
-        if (!exp) return;
-        this.effects.text(monster.x, monster.topY - 18, `+${exp} EXP`, 0xb197fc, { size: 12, life: 1.1 });
-        const levels = hero.gainExp(exp);
-        if (levels) {
-            this.effects.anim("levelup", 0, 0, { follow: hero });
-            this.effects.text(hero.x, hero.y - 72, "LEVEL UP!", 0xffd166, { size: 20, life: 1.4, rise: 40 });
-            this.game.message(`레벨 업! Lv.${hero.level} — 능력치 포인트(C)와 스킬 포인트(K)를 받았습니다.`);
-        }
+        if (exp) this.game.giveExp(exp, monster.x, monster.topY - 18);
     }
 
     /** @param {import("./Monster").default} monster */

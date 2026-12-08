@@ -92,7 +92,18 @@ export default new class ResourceManager {
      * @param {string} url
      * @returns {Promise<PIXI.Spritesheet>}
      */
-    async loadSpritesheet(url) {
+    loadSpritesheet(url) {
+        // 같은 시트를 다시 읽으면 PIXI 텍스처 캐시가 겹치므로 한 번만 만듦
+        this.sheets ??= new Map();
+        if (!this.sheets.has(url)) {
+            const promise = this.parseSpritesheet(url);
+            promise.catch(() => this.sheets.delete(url));
+            this.sheets.set(url, promise);
+        }
+        return this.sheets.get(url);
+    }
+
+    async parseSpritesheet(url) {
         const data = await this.loadJSON(url);
         if (!data.meta?.image) {
             throw new Error(`스프라이트시트에 meta.image 가 없습니다: ${url}`);

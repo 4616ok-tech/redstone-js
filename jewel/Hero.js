@@ -118,6 +118,8 @@ export default class Hero {
         this.potionTimer = 0;
         /** 가방과 장비 (장비 칸 이름 → 아이템) */
         this.inventory = new Inventory(Items.bagSize);
+        /** 창고 (창고지기 NPC) */
+        this.storage = new Inventory(Items.bagSize);
         /** @type {Record<string, import("./Items").Item>} */
         this.equipment = {};
         /** 공격 동작 중이면 { t, frames, fps, trigger, fired } */

@@ -1,8 +1,10 @@
 {
   "title": "보석 이야기",
-  "startMap": "meadow",
+  "startMap": "town",
   "maps": {
-    "meadow": "maps/meadow.tmj"
+    "town": "maps/town.tmj",
+    "meadow": "maps/meadow.tmj",
+    "forest": "maps/forest.tmj"
   },
   "defaultJob": "adventurer",
   "jobs": {
@@ -136,7 +138,32 @@
     "bush": {"image": "objects/bush.png", "anchor": [0.5, 0.88], "blocking": false},
     "gem_blue": {"image": "objects/gem_blue.png", "anchor": [0.5, 0.9], "blocking": true},
     "gem_rose": {"image": "objects/gem_rose.png", "anchor": [0.5, 0.9], "blocking": true},
-    "gem_green": {"image": "objects/gem_green.png", "anchor": [0.5, 0.9], "blocking": true}
+    "gem_green": {"image": "objects/gem_green.png", "anchor": [0.5, 0.9], "blocking": true},
+    "house_red": {
+      "image": "objects/house_red.png",
+      "anchor": [0.5, 0.94],
+      "blocking": true,
+      "blockCells": [[-1, -2], [0, -2], [1, -2], [-1, -1], [0, -1], [1, -1], [-1, 0], [0, 0], [1, 0]]
+    },
+    "house_blue": {
+      "image": "objects/house_blue.png",
+      "anchor": [0.5, 0.94],
+      "blocking": true,
+      "blockCells": [[-1, -2], [0, -2], [1, -2], [-1, -1], [0, -1], [1, -1], [-1, 0], [0, 0], [1, 0]]
+    },
+    "well": {"image": "objects/well.png", "anchor": [0.5, 0.92], "blocking": true},
+    "stall": {"image": "objects/stall.png", "anchor": [0.5, 0.92], "blocking": true, "blockCells": [[-1, 0], [0, 0], [1, 0]]},
+    "anvil": {"image": "objects/anvil.png", "anchor": [0.5, 0.9], "blocking": true},
+    "sign": {"image": "objects/sign.png", "anchor": [0.5, 0.9], "blocking": true},
+    "lamp": {"image": "objects/lamp.png", "anchor": [0.5, 0.94], "blocking": true},
+    "barrel": {"image": "objects/barrel.png", "anchor": [0.5, 0.92], "blocking": true},
+    "crate": {"image": "objects/crate.png", "anchor": [0.5, 0.9], "blocking": true},
+    "fence": {"image": "objects/fence.png", "anchor": [0.5, 0.88], "blocking": true},
+    "moss_tree": {"image": "objects/moss_tree.png", "anchor": [0.5, 0.94], "blocking": true},
+    "dead_tree": {"image": "objects/dead_tree.png", "anchor": [0.5, 0.94], "blocking": true},
+    "mushrooms": {"image": "objects/mushrooms.png", "anchor": [0.5, 0.86], "blocking": false},
+    "crystal_purple": {"image": "objects/crystal_purple.png", "anchor": [0.5, 0.9], "blocking": true},
+    "portal": {"spritesheet": "objects/portal.json", "animation": "portal", "fps": 10, "anchor": [0.5, 0.92], "blocking": false, "seeThrough": false}
   },
   "growth": {
     "expPerLevel": 20,
@@ -573,6 +600,166 @@
         {"group": "gear_1", "chance": 0.07},
         {"group": "gear_2", "chance": 0.02}
       ]
+    },
+    "mushroom": {
+      "name": "가시 버섯",
+      "spritesheet": "monsters/mushroom.json",
+      "anchor": [0.5, 0.91],
+      "hp": 140,
+      "attack": 14,
+      "speed": 40,
+      "aggressive": true,
+      "aggroRange": 130,
+      "attackRange": 42,
+      "attackCooldown": 1.5,
+      "exp": 22,
+      "respawn": 12,
+      "gold": [6, 14],
+      "drops": [
+        {"item": "mushroom_cap", "chance": 0.5},
+        {"item": "hp_potion", "chance": 0.06},
+        {"item": "mp_potion_s", "chance": 0.1},
+        {"group": "gear_2", "chance": 0.06}
+      ]
+    },
+    "wolf": {
+      "name": "이끼 늑대",
+      "spritesheet": "monsters/wolf.json",
+      "anchor": [0.5, 0.91],
+      "hp": 200,
+      "attack": 20,
+      "speed": 120,
+      "aggressive": true,
+      "aggroRange": 220,
+      "attackRange": 45,
+      "attackCooldown": 1.1,
+      "exp": 35,
+      "respawn": 14,
+      "gold": [8, 18],
+      "drops": [
+        {"item": "wolf_fang", "chance": 0.45},
+        {"item": "hp_potion", "chance": 0.08},
+        {"group": "gear_2", "chance": 0.07},
+        {"group": "gear_3", "chance": 0.015}
+      ]
+    },
+    "golem": {
+      "name": "수정 골렘",
+      "spritesheet": "monsters/golem.json",
+      "anchor": [0.5, 0.95],
+      "hp": 2500,
+      "attack": 45,
+      "speed": 45,
+      "aggressive": true,
+      "boss": true,
+      "aggroRange": 260,
+      "attackRange": 70,
+      "attackCooldown": 2.0,
+      "exp": 600,
+      "respawn": 90,
+      "gold": [150, 250],
+      "drops": [{"item": "golem_core", "chance": 1.0}, {"group": "gear_3", "chance": 0.6}, {"item": "hp_potion", "chance": 0.5, "count": [2, 3]}]
+    }
+  },
+  "townMap": "town",
+  "npcs": {
+    "elder": {
+      "name": "촌장 해솔",
+      "spritesheet": "characters/npc_elder.json",
+      "facing": "down",
+      "greeting": ["바람언덕 마을에 온 걸 환영하네.", "요즘 들판과 숲이 시끄러워 걱정이야."],
+      "quests": ["q_jelly", "q_wolf", "q_golem"]
+    },
+    "merchant": {
+      "name": "잡화상 모리",
+      "spritesheet": "characters/npc_merchant.json",
+      "facing": "down",
+      "greeting": ["필요한 건 다 있어요! 물약 사 가세요."],
+      "shop": ["hp_potion_s", "hp_potion", "mp_potion_s", "mp_potion", "return_scroll"],
+      "quests": ["q_wing", "q_mushroom"]
+    },
+    "smith": {
+      "name": "대장장이 단우",
+      "spritesheet": "characters/npc_smith.json",
+      "facing": "right",
+      "greeting": ["쓸 만한 장비가 필요하면 말하게."],
+      "shop": [
+        "old_dagger",
+        "practice_sword",
+        "wood_bow",
+        "cloth_pouch",
+        "cloth_hood",
+        "travel_tunic",
+        "cloth_gloves",
+        "cloth_shoes",
+        "rope_belt",
+        "steel_dagger",
+        "knight_sword",
+        "hunter_bow",
+        "silver_pouch",
+        "leather_hat",
+        "leather_armor",
+        "leather_gloves",
+        "leather_boots",
+        "leather_belt"
+      ],
+      "quests": ["q_shell"]
+    },
+    "keeper": {"name": "창고지기 누리", "spritesheet": "characters/npc_keeper.json", "facing": "down", "greeting": ["물건은 제가 잘 맡아 둘게요."], "storage": true}
+  },
+  "quests": {
+    "q_jelly": {
+      "name": "젤리 소탕",
+      "giver": "elder",
+      "desc": "들판의 초록 젤리가 밭을 망치고 있네. 열 마리만 혼내 주게.",
+      "done": "고맙네! 이제 좀 조용해지겠군.",
+      "goal": {"type": "kill", "target": "jelly", "count": 10},
+      "reward": {"exp": 60, "gold": 60, "items": [["hp_potion_s", 5]]}
+    },
+    "q_shell": {
+      "name": "단단한 껍데기",
+      "giver": "smith",
+      "desc": "들판 게의 껍데기로 장갑을 만들어 보고 싶네. 다섯 개 가져다주게.",
+      "done": "좋은 껍데기로군. 이 장갑을 받게.",
+      "goal": {"type": "collect", "target": "crab_shell", "count": 5},
+      "reward": {"exp": 80, "items": [["leather_gloves", 1]]}
+    },
+    "q_wing": {
+      "name": "박쥐 날개 모으기",
+      "giver": "merchant",
+      "desc": "박쥐 날개로 약을 만들어요. 여섯 장만 구해 주세요!",
+      "done": "딱 좋네요! 약을 넉넉히 드릴게요.",
+      "goal": {"type": "collect", "target": "bat_wing", "count": 6},
+      "reward": {"exp": 80, "gold": 80, "items": [["mp_potion", 5]]}
+    },
+    "q_wolf": {
+      "name": "숲의 늑대",
+      "giver": "elder",
+      "level": 5,
+      "requires": "q_jelly",
+      "desc": "들판 북쪽 그늘 숲의 이끼 늑대가 길을 막고 있다네. 여덟 마리를 물리쳐 주게.",
+      "done": "역시 믿을 만하군! 귀환 주문서를 챙겨 가게.",
+      "goal": {"type": "kill", "target": "wolf", "count": 8},
+      "reward": {"exp": 400, "gold": 200, "items": [["return_scroll", 3]]}
+    },
+    "q_mushroom": {
+      "name": "버섯 갓",
+      "giver": "merchant",
+      "level": 5,
+      "desc": "숲의 가시 버섯 갓은 좋은 약재예요. 여덟 개 부탁해요.",
+      "done": "향이 좋네요! 회복 물약 드릴게요.",
+      "goal": {"type": "collect", "target": "mushroom_cap", "count": 8},
+      "reward": {"exp": 250, "items": [["hp_potion", 5]]}
+    },
+    "q_golem": {
+      "name": "수정 골렘",
+      "giver": "elder",
+      "level": 8,
+      "requires": "q_wolf",
+      "desc": "숲 깊은 곳 수정 빈터에 골렘이 깨어났다네. 부디 막아 주게.",
+      "done": "마을을 구해 주었군! 이건 내 오래된 보물이라네.",
+      "goal": {"type": "kill", "target": "golem", "count": 1},
+      "reward": {"exp": 1000, "gold": 500, "items": [{"group": "gear_3", "grade": "rare"}]}
     }
   }
 }

@@ -10,6 +10,8 @@ import Hero from "./Hero";
 import ItemActions from "./ItemActions";
 import Items from "./Items";
 import Monsters from "./Monsters";
+import Npcs, { TALK_RANGE } from "./Npcs";
+import Quests from "./Quests";
 import ResourceManager from "./ResourceManager";
 import SkillManager from "./skill/SkillManager";
 
@@ -26,6 +28,14 @@ const HOTKEYS = {
     KeyK: (game) => game.toggleWindow("skills"),
     Escape: (game) => game.toggleWindow("all", "close"),
 };
+
+/** 포탈 가운데에서 이만큼 안으로 들어가면 이동, 이만큼 밖으로 나가야 다시 작동 (세로는 2배로 계산) */
+const PORTAL_RANGE = 26;
+const PORTAL_ARM_RANGE = 80;
+/** 우두머리가 이만큼 가까이 있으면 화면 위에 큰 체력 막대 */
+const BOSS_BAR_RANGE = 480;
+/** 대화 중인 NPC 에게서 이만큼 멀어지면 대화·상점·창고 창을 닫음 */
+const TALK_CLOSE_RANGE = 160;
 
 /** 모습을 바꾼 뒤 다시 바꿀 수 있을 때까지 (초) */
 const FORM_COOLDOWN = 1.5;
@@ -53,6 +63,11 @@ class Game {
     combat = new Combat(this);
     skillManager = new SkillManager(this);
     groundItems = new GroundItems(this);
+    quests = new Quests(this);
+    /** @type {Npcs} */
+    npcs = null;
+    /** 맵을 옮기는 중 (화면이 어두워졌다 밝아짐) */
+    traveling = false;
     itemActions = new ItemActions(this);
     /** 화면 흔들림 (남은 시간, 세기) */
     shakeTime = 0;
@@ -76,6 +91,11 @@ class Game {
         this.targetMarker.lineStyle(2, 0xef476f, 0.9);
         this.targetMarker.drawEllipse(0, 0, 22, 9);
         this.targetMarker.visible = false;
+        /** 맵을 옮길 때 화면을 가리는 검은 막 */
+        this.fade = new PIXI.Graphics();
+        this.fadeAlpha = 0;
+        this.fadeAnim = null;
+        this.root.addChild(this.fade);
 
         window.addEventListener("resize", this.handleResize);
         this.canvas.addEventListener("mousedown", this.handleCanvasMouseDown);
@@ -100,6 +120,9 @@ class Game {
             updateDisplayLog("loading-status", "몬스터를 불러오는 중…");
             this.monsters = new Monsters(await Monsters.loadTypes(manifest.monsters));
 
+            updateDisplayLog("loading-status", "마을 사람들을 불러오는 중…");
+            this.npcs = new Npcs(await Npcs.loadTypes(manifest.npcs));
+
             updateDisplayLog("loading-status", "맵을 불러오는 중…");
             await this.enterMap(manifest.startMap);
 
@@ -116,6 +139,7 @@ class Game {
             const spawn = this.map.spawnPoint;
             this.hero.setPosition(spawn.x, spawn.y);
             this.map.entityLayer.addChild(this.hero.sprite);
+            this.armPortals();
             this.giveStartItems();
             this.showJob();
 
@@ -200,8 +224,119 @@ class Game {
     }
 
     /** 화면의 창 열기·닫기 (src/components/ui/windows.js 가 받음) */
-    toggleWindow(name, action = "toggle") {
-        window.dispatchEvent(new CustomEvent("jewel:window", { detail: { name, action } }));
+    toggleWindow(name, action = "toggle", data = undefined) {
+        window.dispatchEvent(new CustomEvent("jewel:window", { detail: { name, action, data } }));
+    }
+
+    /** 경험치 받기 (글자, 레벨 업 연출) */
+    giveExp(amount, x, y) {
+        const hero = this.hero;
+        this.effects.text(x, y, `+${amount} EXP`, 0xb197fc, { size: 12, life: 1.1 });
+        const levels = hero.gainExp(amount);
+        if (levels) {
+            this.effects.anim("levelup", 0, 0, { follow: hero });
+            this.effects.text(hero.x, hero.y - 72, "LEVEL UP!", 0xffd166, { size: 20, life: 1.4, rise: 40 });
+            this.message(`레벨 업! Lv.${hero.level} — 능력치 포인트(C)와 스킬 포인트(K)를 받았습니다.`);
+            this.sound?.play("levelup");
+        }
+        return levels;
+    }
+
+    npcName(key) {
+        return ResourceManager.manifest?.npcs?.[key]?.name || key;
+    }
+
+    /** NPC 에게 말 걸기 (가까이 가면 대화 창) */
+    talkTo(npc) {
+        this.hero.intent = null;
+        this.talkingNpc = npc;
+        this.toggleWindow("npc", "open", { key: npc.key });
+        this.sound?.play("click");
+    }
+
+    /** 도착 지점 가까이에 있는 포탈은 한 번 멀어진 뒤에 작동 */
+    armPortals() {
+        const hero = this.hero;
+        for (const p of this.map.portals || []) p.armed = !hero || Math.hypot(hero.x - p.x, (hero.y - p.y) * 2) > PORTAL_ARM_RANGE;
+    }
+
+    /** 포탈을 밟았는지 */
+    checkPortals() {
+        const hero = this.hero;
+        if (!hero.alive) return;
+        for (const p of this.map.portals || []) {
+            const d = Math.hypot(hero.x - p.x, (hero.y - p.y) * 2);
+            if (!p.armed) {
+                if (d > PORTAL_ARM_RANGE) p.armed = true;
+                continue;
+            }
+            if (d < PORTAL_RANGE) {
+                this.travel(p.to, p.spawn);
+                return;
+            }
+        }
+    }
+
+    /** 다른 맵으로 (화면이 어두워졌다 밝아짐) */
+    async travel(mapKey, spawnName = "default") {
+        if (this.traveling) return false;
+        this.traveling = true;
+        const hero = this.hero;
+        hero.intent = null;
+        hero.goal = null;
+        this.combat.cancel();
+        if (hero.attacking) hero.cancelAttack();
+        this.talkingNpc = null;
+        ["npc", "shop", "storage"].forEach(name => this.toggleWindow(name, "close"));
+        this.sound?.play("portal");
+        await this.fadeTo(1, 0.25);
+        try {
+            await this.enterMap(mapKey, spawnName);
+            this.message(this.map.title);
+        } catch (e) {
+            console.error(e);
+            this.message(`맵을 불러오지 못했습니다: ${e.message}`);
+        }
+        await this.fadeTo(0, 0.35);
+        this.traveling = false;
+        window.dispatchEvent(new CustomEvent("jewel:mapChange", { detail: mapKey }));
+        return true;
+    }
+
+    /** 귀환 주문서: 마을로 */
+    returnToTown() {
+        const town = ResourceManager.manifest.townMap || "town";
+        if (this.map.key === town) {
+            this.message("이미 마을에 있습니다.");
+            return false;
+        }
+        this.travel(town, "default");
+        return true;
+    }
+
+    fadeTo(target, time) {
+        return new Promise(resolve => {
+            this.fadeAnim = { from: this.fadeAlpha, to: target, t: 0, time, resolve };
+        });
+    }
+
+    updateFade(dt) {
+        const anim = this.fadeAnim;
+        if (anim) {
+            anim.t += dt;
+            const k = Math.min(1, anim.t / anim.time);
+            this.fadeAlpha = anim.from + (anim.to - anim.from) * k;
+            if (k >= 1) {
+                this.fadeAnim = null;
+                anim.resolve();
+            }
+        }
+        this.fade.clear();
+        if (this.fadeAlpha > 0) {
+            this.fade.beginFill(0x000000, this.fadeAlpha);
+            this.fade.drawRect(0, 0, window.innerWidth, window.innerHeight);
+            this.fade.endFill();
+        }
     }
 
     /**
@@ -292,6 +427,11 @@ class Game {
         this.shakeTime = 0.25;
     }
 
+    /** 몬스터를 쓰러뜨렸을 때 (퀘스트) */
+    onMonsterKilled(monster) {
+        this.quests.onKill(monster.type);
+    }
+
     onHeroDied() {
         this.combat.cancel();
         if (this.hero.resonating) this.setHeroForm("base");
@@ -310,6 +450,7 @@ class Game {
         const hero = this.hero;
         if (!this.ready || !hero) return null;
         const target = hero.target?.alive ? hero.target : null;
+        const boss = this.monsters.list.find(m => m.def.boss && m.alive && Math.hypot(m.x - hero.x, m.y - hero.y) < BOSS_BAR_RANGE) || null;
         return {
             level: hero.level,
             exp: hero.exp,
@@ -349,7 +490,9 @@ class Game {
                     enoughMp: hero.mp >= hero.skillMp(key, skill),
                 };
             }),
-            target: target && { name: target.name, hp: Math.max(0, Math.ceil(target.hp)), maxHp: target.maxHp },
+            quests: this.quests.tracked(),
+            target: target && target !== boss && { name: target.name, hp: Math.max(0, Math.ceil(target.hp)), maxHp: target.maxHp },
+            boss: boss && { name: boss.name, hp: Math.max(0, Math.ceil(boss.hp)), maxHp: boss.maxHp },
         };
     }
 
@@ -359,12 +502,19 @@ class Game {
     }
 
     handleCanvasMouseDown = (e) => {
-        if (!this.ready || e.button !== 0) return;
+        if (!this.ready || e.button !== 0 || this.traveling) return;
         const { x, y } = this.screenToWorld(e.clientX, e.clientY);
         const hero = this.hero;
         const ground = this.groundItems.at(x, y);
         if (ground) {
             this.goTo(ground.x, ground.y, 10, () => this.groundItems.take(ground));
+            hero.suppressMouseMove = true;
+            return;
+        }
+        const npc = this.npcs.at(x, y);
+        if (npc) {
+            this.combat.cancel();
+            this.goTo(npc.x, npc.y, TALK_RANGE, () => this.talkTo(npc));
             hero.suppressMouseMove = true;
             return;
         }
@@ -383,7 +533,7 @@ class Game {
     handleCanvasMouseMove = (e) => {
         if (!this.ready) return;
         const { x, y } = this.screenToWorld(e.clientX, e.clientY);
-        this.canvas.style.cursor = this.groundItems.at(x, y) || this.monsters.at(x, y) ? "pointer" : "";
+        this.canvas.style.cursor = this.groundItems.at(x, y) || this.npcs.at(x, y) || this.monsters.at(x, y) ? "pointer" : "";
     }
 
     handleMouseUp = () => {
@@ -407,10 +557,17 @@ class Game {
         action(this);
     }
 
-    /** @param {string} key manifest.json 의 maps 이름 */
-    async enterMap(key) {
+    /**
+     * @param {string} key manifest.json 의 maps 이름
+     * @param {string} [spawnName] 도착 지점 이름 (주인공이 있으면 그 자리로 옮김)
+     */
+    async enterMap(key, spawnName = null) {
         const map = await FieldMap.load(key);
         if (this.map) {
+            this.hero?.sprite.parent?.removeChild(this.hero.sprite);
+            this.monsters?.clear();
+            this.npcs?.clear();
+            this.groundItems.clear();
             this.world.removeChildren();
             this.map.destroy();
         }
@@ -420,8 +577,16 @@ class Game {
         this.world.addChild(map.groundLayer, this.targetMarker, map.entityLayer, this.effects.layer);
         this.groundItems.setLayer(map.entityLayer);
         this.monsters?.spawnFromMap(map);
+        this.npcs?.spawnFromMap(map);
+        if (this.hero) {
+            const spawn = map.spawnAt(spawnName);
+            this.hero.setPosition(spawn.x, spawn.y);
+            map.entityLayer.addChild(this.hero.sprite);
+            this.armPortals();
+        }
         Camera.setMapSize(map.pixelWidth, map.pixelHeight);
         updateDisplayLog("map-name", map.title);
+        this.sound?.playMusic(map.bgm);
     }
 
     tick = () => {
@@ -429,6 +594,12 @@ class Game {
         const delta = Math.min(now - this.lastTime, 100);
         const dt = delta / 1000;
         this.lastTime = now;
+
+        this.updateFade(dt);
+        if (this.traveling) {
+            this.renderer.render(this.root);
+            return;
+        }
 
         const hero = this.hero;
         const moved = hero.update(delta, this.map);
@@ -447,7 +618,13 @@ class Game {
             hero,
             onAttack: (monster) => this.combat.monsterAttacksHero(monster),
         });
+        this.npcs.update(dt, hero, (npc) => this.quests.markerFor(npc.key));
+        if (this.talkingNpc && Math.hypot(hero.x - this.talkingNpc.x, hero.y - this.talkingNpc.y) > TALK_CLOSE_RANGE) {
+            this.talkingNpc = null;
+            ["npc", "shop", "storage"].forEach(name => this.toggleWindow(name, "close"));
+        }
         this.groundItems.update(dt, hero);
+        this.checkPortals();
         this.effects.update(dt);
         this.updateTargetMarker(now);
 

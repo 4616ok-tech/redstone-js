@@ -4,7 +4,7 @@ import Game from "../../jewel/Game";
 import Items, { EQUIP_SLOTS, SLOT_NAMES } from "../../jewel/Items";
 import TexturePreview from "./ui/HeroPreview";
 import ItemSlot, { SLOT_SIZE } from "./ui/ItemSlot";
-import { usePoll, useWindow } from "./ui/store";
+import { usePoll, useStore, useWindow, windowStore } from "./ui/store";
 import Window, { blurTarget, buttonStyle } from "./ui/Window";
 
 const COLUMNS = 8;
@@ -35,7 +35,6 @@ const read = () => {
         maxHp: hero.maxHp,
         maxMp: hero.maxMp,
         preview: hero.sheet.animations.stand_down?.[0],
-        shop: !!Game.shopOpen,
     };
 };
 
@@ -48,6 +47,7 @@ export default function BagWindow() {
 
 const BagContent = () => {
     const data = usePoll(read);
+    const windows = useStore(windowStore);
     const [selected, setSelected] = useState(null);
     if (!data) return null;
     const actions = Game.itemActions;
@@ -59,6 +59,7 @@ const BagContent = () => {
         const [type, key] = from.split(":");
         if (type === "bag") actions.move(Number(key), index);
         else if (type === "equip") actions.unequip(key);
+        else if (type === "storage") actions.withdraw(Number(key));
         setSelected(null);
     };
     const dropOnEquip = (slot) => (from) => {
@@ -90,6 +91,14 @@ const BagContent = () => {
                 onDropData={dropOnEquip(slot)}
             />
         );
+    };
+
+    // 상점이 열려 있으면 오른쪽 클릭으로 팔기, 창고가 열려 있으면 맡기기
+    const mode = windows.shop ? "sell" : windows.storage ? "deposit" : "use";
+    const useBag = (index) => {
+        if (mode === "sell") actions.sell(index);
+        else if (mode === "deposit") actions.deposit(index);
+        else actions.use(index);
     };
 
     const selectedDef = Items.def(selectedItem?.id);
@@ -126,7 +135,7 @@ const BagContent = () => {
                                 dim={!!item && Items.isEquipment(Items.def(item.id)) && !!hero.equipProblem(item)}
                                 selected={selected?.type === "bag" && selected.index === index}
                                 onClick={() => setSelected(item ? { type: "bag", index } : null)}
-                                onUse={() => { actions.use(index); setSelected(null); }}
+                                onUse={() => { useBag(index); setSelected(null); }}
                                 dragData={`bag:${index}`}
                                 onDropData={dropOnBag(index)}
                             />
@@ -135,6 +144,16 @@ const BagContent = () => {
                     <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 8 }}>
                         <span id="bag-gold" style={{ flex: 1, color: "#ffd166", fontWeight: "bold" }}>{data.gold.toLocaleString()} 골드</span>
                         <button id="bag-use" disabled={!canUse} style={buttonStyle(canUse)} onClick={(e) => { blurTarget(e); useSelected(); }}>{useLabel}</button>
+                        {mode === "sell" && (
+                            <button
+                                id="bag-sell"
+                                disabled={selected?.type !== "bag" || !selectedItem}
+                                style={buttonStyle(selected?.type === "bag" && !!selectedItem, "#ffd166")}
+                                onClick={(e) => { blurTarget(e); actions.sell(selected.index); setSelected(null); }}
+                            >
+                                팔기
+                            </button>
+                        )}
                         <button
                             id="bag-discard"
                             disabled={selected?.type !== "bag" || !selectedItem}
@@ -144,7 +163,9 @@ const BagContent = () => {
                             버리기
                         </button>
                     </div>
-                    <div style={{ marginTop: 4, fontSize: 10, color: "#868e96" }}>더블클릭·오른쪽 클릭: 사용/장착 · 끌어서 옮기기</div>
+                    <div style={{ marginTop: 4, fontSize: 10, color: mode === "use" ? "#868e96" : "#ffd166" }}>
+                        {mode === "sell" ? "오른쪽 클릭: 팔기 (상점)" : mode === "deposit" ? "오른쪽 클릭: 창고에 맡기기" : "더블클릭·오른쪽 클릭: 사용/장착 · 끌어서 옮기기"}
+                    </div>
                 </div>
             </div>
         </Window>

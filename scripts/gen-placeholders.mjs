@@ -9,8 +9,11 @@
  * 직접 만든 리소스로 교체한 파일이 있다면, 이 스크립트를 다시 실행하면 덮어써지니 주의하세요.
  * 자세한 교체 방법은 docs/RESOURCES.md 를 참고하세요.
  */
-import { Canvas, OUT, PUBLIC_DIR, hex, line, makeRng, packSheet, shade, sheetJson, toJson, write } from "./gen/core.mjs";
+import { Canvas, OUT, PUBLIC_DIR, frameEntry, hex, line, makeRng, packSheet, shade, sheetJson, toJson, write } from "./gen/core.mjs";
+import { drawGolem, drawMushroom, drawWolf } from "./gen/creatures.mjs";
 import { makeItemSheet } from "./gen/items.mjs";
+import { makeForestMap, makeTownMap } from "./gen/maps.mjs";
+import { WORLD_OBJECTS, makePortalSheet } from "./gen/world.mjs";
 
 
 // ---------------------------------------------------------------- 타일셋 (64x32 타일 8종)
@@ -27,6 +30,11 @@ export const TILES = [
     { id: 5, name: "sand", base: "#d8c48d", extra: "dots" },
     { id: 6, name: "stone", base: "#9a9a92", extra: "bricks" },
     { id: 7, name: "grass-dark", base: "#4a8535", extra: "blades" },
+    { id: 8, name: "moss", base: "#3f6e3a", extra: "blades" },
+    { id: 9, name: "moss-dark", base: "#335c31", extra: "moss" },
+    { id: 10, name: "mud", base: "#6e5a44", extra: "pebbles" },
+    { id: 11, name: "cobble", base: "#9a9184", extra: "cobble" },
+    { id: 12, name: "crystal-floor", base: "#4b4566", extra: "crystals" },
 ];
 const T = Object.fromEntries(TILES.map(t => [t.name, t.id]));
 
@@ -62,7 +70,43 @@ const drawTile = (c, ox, oy, def, rnd) => {
         for (const x of [0, 32]) dot(x, 0, 1, 15, line);
         for (const x of [16, 48]) dot(x, 16, 1, 15, line);
     }
+    if (def.extra === "moss") {
+        for (let i = 0; i < 16; i++) dot(rx(), ry(), 1, 3, shade(base, rnd() < 0.5 ? 0.8 : 1.2));
+        for (let i = 0; i < 4; i++) c.ellipse(ox + rx(), oy + ry(), 3, 1.5, shade(base, 1.18));
+    }
+    if (def.extra === "cobble") {
+        // 칸 경계에서 이어지도록 줄마다 돌 너비를 합이 64 가 되게 나눔
+        for (const [y, widths] of [[0, [14, 18, 12, 20]], [16, [10, 16, 20, 18]]]) {
+            let x = 0;
+            for (const w of widths) {
+                dot(x, y, w, 16, shade(base, 0.62));
+                c.rect(ox + x + 1, oy + y + 1, w - 2, 14, shade(base, 0.9 + rnd() * 0.2));
+                dot(x + 2, y + 2, w - 5, 2, shade(base, 1.18));
+                x += w;
+            }
+        }
+    }
+    if (def.extra === "crystals") {
+        for (let i = 0; i < 5; i++) dot(rx(), ry(), 2, 2, hex(rnd() < 0.5 ? "#b197fc" : "#e5dbff", 0.9));
+        for (let i = 0; i < 3; i++) dot(rx(), ry(), 6, 1, shade(base, 0.75));
+    }
 };
+
+/** 맵(.tmj)에 넣는 타일셋 정보 (모든 맵이 같은 타일셋을 씀) */
+const tilesetJson = () => ({
+    firstgid: 1,
+    name: "meadow-tiles",
+    image: "../tiles/meadow-tiles.png",
+    imagewidth: TILESET_COLUMNS * TILE_W,
+    imageheight: Math.ceil(TILES.length / TILESET_COLUMNS) * TILE_H,
+    tilewidth: TILE_W,
+    tileheight: TILE_H,
+    tilecount: TILES.length,
+    columns: TILESET_COLUMNS,
+    margin: 0,
+    spacing: 0,
+    tiles: TILES.filter(t => t.blocked).map(t => ({ id: t.id, properties: [{ name: "blocked", type: "bool", value: true }] })),
+});
 
 const makeTileset = () => {
     const rows = Math.ceil(TILES.length / TILESET_COLUMNS);
@@ -408,6 +452,7 @@ const drawHero = (outfit, dir, swing, bob, attack = null) => {
     }
 
     for (const [ex, ey] of eyes) c.rect(ex - 1, ey, 2, 3, hex("#2b1d16"));
+    if (outfit.beard && !away) c.oEllipse(hx + fx * 5, hy + 7, side ? 4 : 6, 4, hex(outfit.beard), OUT);
 
     if (outfit.head === "bandana") {
         for (const [ex, ey] of eyes) c.oEllipse(ex, ey - 6, 2.2, 2.2, hex("#7fdbff"), OUT);
@@ -465,6 +510,41 @@ const makeHeroSheet = (key, outfit = OUTFITS[key]) => {
         meta: { image: `${key}.png`, format: "RGBA8888", size: { w: sheet.w, h: sheet.h }, scale: "1" },
     };
     return { sheet, json };
+};
+
+// ---------------------------------------------------------------- NPC (마을 사람)
+// 주인공과 같은 그림 방식, 8방향 서 있는 모습만 (말을 걸면 주인공 쪽을 봄)
+export const NPC_OUTFITS = {
+    elder: {
+        tunic: "#7b5ea7", sleeve: "#634a8a", pants: "#4a3f5a", boot: "#3e342b", belt: "#e9c46a",
+        hair: "#e9ecef", head: "none", back: "none", beard: "#f1f3f5",
+    },
+    merchant: {
+        tunic: "#e9c46a", sleeve: "#d4a937", pants: "#5a4632", boot: "#4a3626", belt: null,
+        hair: "#5b3a29", head: "none", back: "pack", apron: "#8b5a2b",
+    },
+    smith: {
+        tunic: "#7a4a33", sleeve: "#5e3826", pants: "#3a3a44", boot: "#2e2a28", belt: "#3e342b",
+        hair: "#2e2a24", head: "none", back: "none", apron: "#3e342b", beard: "#2e2a24",
+    },
+    keeper: {
+        tunic: "#457b9d", sleeve: "#386682", pants: "#3d2b1f", boot: "#5a3a22", belt: "#6b4423",
+        hair: "#8a5a3a", head: "hood", back: "pack",
+    },
+};
+
+const makeNpcSheet = (key) => {
+    const outfit = NPC_OUTFITS[key];
+    const sheet = new Canvas(HERO_DIRECTIONS.length * HERO_W, HERO_H);
+    const frames = {};
+    const animations = {};
+    HERO_DIRECTIONS.forEach((dir, i) => {
+        sheet.blit(drawHero(outfit, dir, 0, 0), i * HERO_W, 0);
+        const name = `npc_${key}_${dir}`;
+        frames[name] = frameEntry(i * HERO_W, 0, HERO_W, HERO_H);
+        animations[`stand_${dir}`] = [name];
+    });
+    return { sheet, json: sheetJson(`npc_${key}.png`, sheet, frames, animations) };
 };
 
 // ---------------------------------------------------------------- 몬스터
@@ -563,6 +643,24 @@ const DIE_STEPS = [0.15, 0.4, 0.7, 1];
 MONSTER_SPRITES.jelly.die = DIE_STEPS.map(t => () => squashFrame(drawJelly(0.1, 0), t, 36));
 MONSTER_SPRITES.crab.die = DIE_STEPS.map(t => () => squashFrame(drawCrab(0, 0), t, 36));
 MONSTER_SPRITES.bat.die = DIE_STEPS.map(t => () => squashFrame(drawBat(2), t, 44, 14));
+MONSTER_SPRITES.mushroom = {
+    w: 56, h: 56,
+    idle: [0, 0.05, 0.1, 0.05].map(s => () => drawMushroom(s, 0)),
+    move: [[0.12, 0], [-0.05, 4], [-0.08, 6], [0.02, 3]].map(([s, hp]) => () => drawMushroom(s, hp)),
+    die: DIE_STEPS.map(t => () => squashFrame(drawMushroom(0.1, 0), t, 51)),
+};
+MONSTER_SPRITES.wolf = {
+    w: 80, h: 56,
+    idle: [0, 1, 0, 1].map(b => () => drawWolf(0, b)),
+    move: [0, 1, 2, 3].map(i => () => drawWolf(i, i % 2)),
+    die: DIE_STEPS.map(t => () => squashFrame(drawWolf(0, 0), t, 51)),
+};
+MONSTER_SPRITES.golem = {
+    w: 112, h: 112,
+    idle: [0, 0.4, 0.8, 0.4].map(g => () => drawGolem(0, g)),
+    move: [0, 1, 2, 3].map(i => () => drawGolem(i, 0.5)),
+    die: DIE_STEPS.map(t => () => squashFrame(drawGolem(0, 0), t, 106)),
+};
 
 const makeMonsterSheet = (key) => {
     const def = MONSTER_SPRITES[key];
@@ -728,7 +826,21 @@ const makeMap = () => {
     placeMonster("crab", 8, (c, r) => tags[idx(c, r)] === "sand");
     placeMonster("bat", 10, (c, r) => isFree(c, r) && forestNoise(c, r) > 0.6);
 
-    objects.push({ id: nextId++, name: "출발 지점", type: "spawn", x: spawn.x, y: spawn.y, point: true, width: 0, height: 0, rotation: 0, visible: true });
+    objects.push({ id: nextId++, name: "default", type: "spawn", x: spawn.x, y: spawn.y, point: true, width: 0, height: 0, rotation: 0, visible: true });
+
+    // 포탈: 남쪽 끝 → 바람언덕 마을, 북쪽 끝 → 그늘 숲. 둘레의 나무·몬스터는 치움
+    const str = (name, value) => ({ name, type: "string", value });
+    const addPortal = (r, to, arriveName, arriveRow) => {
+        const x = pathCenter(r) * TILE_W, y = r * TILE_H + TILE_H / 2;
+        for (let i = objects.length - 1; i >= 0; i--) {
+            const o = objects[i];
+            if (Math.abs(o.x - x) < TILE_W * 3 && Math.abs(o.y - y) < TILE_H * 7) objects.splice(i, 1);
+        }
+        objects.push({ id: nextId++, name: "", type: "portal", x, y, point: true, width: 0, height: 0, rotation: 0, visible: true, properties: [str("to", to), str("spawn", "from_meadow")] });
+        objects.push({ id: nextId++, name: arriveName, type: "spawn", x: pathCenter(arriveRow) * TILE_W, y: arriveRow * TILE_H + TILE_H / 2, point: true, width: 0, height: 0, rotation: 0, visible: true });
+    };
+    addPortal(MAP_H - 4, "town", "from_town", MAP_H - 9);
+    addPortal(3, "forest", "from_forest", 8);
 
     return {
         compressionlevel: -1,
@@ -744,25 +856,12 @@ const makeMap = () => {
         tileheight: TILE_H,
         nextlayerid: 3,
         nextobjectid: nextId,
-        properties: [{ name: "title", type: "string", value: "초록 들판" }],
+        properties: [{ name: "title", type: "string", value: "초록 들판" }, { name: "bgm", type: "string", value: "meadow" }],
         layers: [
             { id: 1, name: "ground", type: "tilelayer", x: 0, y: 0, width: MAP_W, height: MAP_H, opacity: 1, visible: true, data: ground.map(t => t + 1) },
             { id: 2, name: "objects", type: "objectgroup", draworder: "topdown", x: 0, y: 0, opacity: 1, visible: true, objects },
         ],
-        tilesets: [{
-            firstgid: 1,
-            name: "meadow-tiles",
-            image: "../tiles/meadow-tiles.png",
-            imagewidth: TILESET_COLUMNS * TILE_W,
-            imageheight: Math.ceil(TILES.length / TILESET_COLUMNS) * TILE_H,
-            tilewidth: TILE_W,
-            tileheight: TILE_H,
-            tilecount: TILES.length,
-            columns: TILESET_COLUMNS,
-            margin: 0,
-            spacing: 0,
-            tiles: TILES.filter(t => t.blocked).map(t => ({ id: t.id, properties: [{ name: "blocked", type: "bool", value: true }] })),
-        }],
+        tilesets: [tilesetJson()],
     };
 };
 
@@ -1096,11 +1195,25 @@ const main = () => {
     write("effects/effects.png", fx.sheet.png());
     write("effects/effects.json", JSON.stringify(fx.json, null, 2) + "\n");
 
+    for (const [name, draw] of Object.entries(WORLD_OBJECTS)) write(`objects/${name}.png`, draw().png());
+    const portal = makePortalSheet();
+    write("objects/portal.png", portal.sheet.png());
+    write("objects/portal.json", toJson(sheetJson("portal.png", portal.sheet, portal.frames, portal.animations)));
+
+    for (const key of Object.keys(NPC_OUTFITS)) {
+        const npc = makeNpcSheet(key);
+        write(`characters/npc_${key}.png`, npc.sheet.png());
+        write(`characters/npc_${key}.json`, toJson(npc.json));
+    }
+
     const items = makeItemSheet();
     write("items/items.png", items.sheet.png());
     write("items/items.json", toJson(sheetJson("items.png", items.sheet, items.frames, {})));
 
     write("maps/meadow.tmj", JSON.stringify(makeMap()) + "\n");
+    const mapEnv = { T, tileW: TILE_W, tileH: TILE_H, tileset: tilesetJson() };
+    write("maps/town.tmj", JSON.stringify(makeTownMap(mapEnv)) + "\n");
+    write("maps/forest.tmj", JSON.stringify(makeForestMap(mapEnv)) + "\n");
 
     write("favicon.png", makeFavicon().png(), PUBLIC_DIR);
     console.log("완료.");

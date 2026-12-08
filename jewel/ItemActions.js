@@ -138,4 +138,74 @@ export default class ItemActions {
     move(from, to) {
         this.inventory.swap(from, to);
     }
+
+    // ------------------------------------------------------------ 상점
+
+    /** 상점에서 사는 값 */
+    buyPrice(id) {
+        return Items.def(id)?.price ?? 0;
+    }
+
+    /** 상점에서 사기 (장비는 늘 보통 등급) */
+    buy(id, count = 1) {
+        const def = Items.def(id);
+        if (!def) return false;
+        const inv = this.inventory;
+        count = Items.stackSize(def) > 1 ? Math.max(1, Math.floor(count)) : 1;
+        const cost = this.buyPrice(id) * count;
+        if (inv.gold < cost) {
+            this.game.message("골드가 부족합니다.");
+            return false;
+        }
+        const item = Items.create(id, { count, grade: "normal" });
+        if (!inv.canAdd(item)) {
+            this.game.message("가방에 빈 칸이 없습니다.");
+            return false;
+        }
+        inv.add(item);
+        inv.addGold(-cost);
+        this.game.sound?.play("coin");
+        return true;
+    }
+
+    /** 가방 칸의 물건 팔기 (count 만큼) */
+    sell(index, count = Infinity) {
+        const item = this.inventory.slots[index];
+        if (!item) return false;
+        const out = this.inventory.take(index, count);
+        const n = out.count ?? 1;
+        const gold = Items.sellPrice(out) * n;
+        this.inventory.addGold(gold);
+        this.game.message(`${Items.displayName(out)}${n > 1 ? ` ×${n}` : ""} — ${gold} 골드에 팔았습니다.`);
+        this.game.sound?.play("coin");
+        return true;
+    }
+
+    // ------------------------------------------------------------ 창고
+
+    get storage() {
+        return this.game.hero.storage;
+    }
+
+    /** 가방 → 창고 */
+    deposit(index) {
+        return this.transfer(this.inventory, index, this.storage, "창고에 빈 칸이 없습니다.");
+    }
+
+    /** 창고 → 가방 */
+    withdraw(index) {
+        return this.transfer(this.storage, index, this.inventory, "가방에 빈 칸이 없습니다.");
+    }
+
+    transfer(from, index, to, fullMessage) {
+        const item = from.slots[index];
+        if (!item) return false;
+        if (!to.canAdd(item)) {
+            this.game.message(fullMessage);
+            return false;
+        }
+        to.add(from.take(index, item.count ?? 1));
+        this.game.sound?.play("pickup");
+        return true;
+    }
 }

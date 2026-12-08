@@ -59,6 +59,23 @@ const styles = {
         borderRadius: 4,
         pointerEvents: "none",
     },
+    boss: {
+        position: "fixed",
+        left: "50%",
+        top: 10,
+        transform: "translateX(-50%)",
+        zIndex: 11,
+        width: 360,
+        padding: "6px 10px",
+        color: "#fff",
+        fontFamily: FONT,
+        fontSize: 13,
+        textAlign: "center",
+        background: "rgba(20, 10, 40, 0.7)",
+        border: "1px solid #9775fa",
+        borderRadius: 4,
+        pointerEvents: "none",
+    },
     message: {
         position: "fixed",
         left: "50%",
@@ -198,6 +215,12 @@ export default function Hud() {
 
     return (
         <>
+            {hud.boss && (
+                <div id="hud-boss" style={styles.boss}>
+                    <div style={{ marginBottom: 3, fontWeight: "bold", color: "#d0bfff" }}>{hud.boss.name}</div>
+                    <Bar label="HP" value={hud.boss.hp} max={hud.boss.maxHp} color="#9775fa" />
+                </div>
+            )}
             {hud.target && (
                 <div id="hud-target" style={styles.target}>
                     <div style={{ marginBottom: 3 }}>{hud.target.name}</div>

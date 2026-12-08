@@ -20,6 +20,7 @@ export default function HelpOverlay() {
             <div>이동: 방향키, 또는 마우스를 누른 채로 이동</div>
             <div>공격: 몬스터 클릭 / 스킬: Q W E / 보석 공명(모습 바꾸기): Tab</div>
             <div>아이템: 밟거나 클릭해서 줍기 · 물약 1 / 2</div>
+            <div>마을 사람: 클릭해서 대화 (! 퀘스트 · ? 완료) · 빛나는 문: 다른 지역</div>
             <div>창: 가방 I · 캐릭터 C · 스킬 K · 닫기 Esc</div>
         </div>
     );

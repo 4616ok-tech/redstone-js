@@ -10,6 +10,9 @@ import { findTileset, parseTiledMap } from "./TiledMap";
  */
 const CHUNK_SIZE = 10;
 
+/** 그림으로 그리지 않는 점 오브젝트 (NPC 는 Npcs 가 그림) */
+const SPECIAL_KINDS = { npc: true };
+
 /** 주인공을 가린 오브젝트의 투명도와, 가림 판정에 쓰는 몸통 높이(발 위치에서 위로 몇 px) */
 const OCCLUDER_ALPHA = 0.45;
 const OCCLUSION_BODY_OFFSET = 28;
@@ -44,12 +47,30 @@ export default class FieldMap {
         const data = parseTiledMap(await ResourceManager.loadJSON(url), url);
         const map = new FieldMap(key, data);
         await map.buildTiles();
-        await map.buildObjects(manifest.objects || {}, manifest.monsters || {});
+        await map.buildObjects(manifest.objects || {}, { ...manifest.monsters, ...SPECIAL_KINDS });
+        map.portals = map.data.objects
+            .filter(obj => obj.kind === "portal" && obj.properties.to)
+            .map(obj => ({ x: obj.x, y: obj.y, to: obj.properties.to, spawn: obj.properties.spawn || "default", armed: true }));
         return map;
     }
 
     get title() {
         return this.data.properties.title || this.key;
+    }
+
+    /** 몬스터가 없는 안전한 곳 (마을) */
+    get safe() {
+        return String(this.data.properties.safe) === "true";
+    }
+
+    get bgm() {
+        return this.data.properties.bgm || null;
+    }
+
+    /** 이름 있는 도착 지점. 없으면 기본 시작 위치 */
+    spawnAt(name) {
+        const spawn = (name && this.data.spawns?.[name]) || null;
+        return spawn ? { x: spawn.x, y: spawn.y } : this.spawnPoint;
     }
 
     get pixelWidth() {
@@ -148,16 +169,16 @@ export default class FieldMap {
     }
 
     /**
-     * @param {Record<string, { image: string, anchor?: [number, number], blocking?: boolean, blockCells?: [number, number][] }>} defs
-     * @param {Record<string, unknown>} [monsters] 몬스터 출현 위치는 Monsters 가 처리하므로 건너뜀
+     * @param {Record<string, { image?: string, spritesheet?: string, animation?: string, fps?: number, anchor?: [number, number], blocking?: boolean, blockCells?: [number, number][], seeThrough?: boolean }>} defs
+     * @param {Record<string, unknown>} [skip] 몬스터 출현 위치, NPC 는 따로 처리하므로 건너뜀
      */
-    async buildObjects(defs, monsters = {}) {
+    async buildObjects(defs, skip = {}) {
         const d = this.data;
         const textures = new Map();
         const warned = new Set();
 
         for (const obj of d.objects) {
-            if (monsters[obj.kind]) continue;
+            if (skip[obj.kind]) continue;
             const def = defs[obj.kind];
             if (!def) {
                 if (!warned.has(obj.kind)) console.warn(`[FieldMap] manifest.json 의 objects 에 "${obj.kind}" 가 없어 건너뜁니다.`);
@@ -165,13 +186,26 @@ export default class FieldMap {
                 continue;
             }
 
-            let texture = textures.get(obj.kind);
-            if (!texture) {
-                texture = await ResourceManager.loadTexture(ResourceManager.url(def.image));
-                textures.set(obj.kind, texture);
+            let sprite;
+            if (def.spritesheet) {
+                // 움직이는 오브젝트 (포탈 등)
+                let sheet = textures.get(obj.kind);
+                if (!sheet) {
+                    sheet = await ResourceManager.loadSpritesheet(ResourceManager.url(def.spritesheet));
+                    textures.set(obj.kind, sheet);
+                }
+                const frames = sheet.animations[def.animation || Object.keys(sheet.animations)[0]];
+                sprite = new PIXI.AnimatedSprite(frames);
+                sprite.animationSpeed = (def.fps ?? 10) / 60;
+                sprite.play();
+            } else {
+                let texture = textures.get(obj.kind);
+                if (!texture) {
+                    texture = await ResourceManager.loadTexture(ResourceManager.url(def.image));
+                    textures.set(obj.kind, texture);
+                }
+                sprite = new PIXI.Sprite(texture);
             }
-
-            const sprite = new PIXI.Sprite(texture);
             const [ax, ay] = def.anchor || [0.5, 1];
             sprite.anchor.set(ax, ay);
             sprite.position.set(obj.x, obj.y);
@@ -182,6 +216,7 @@ export default class FieldMap {
                 width: sprite.width,
                 height: sprite.height,
             };
+            sprite.seeThrough = def.seeThrough !== false;
             this.entityLayer.addChild(sprite);
             this.objectSprites.push(sprite);
 
@@ -224,7 +259,7 @@ export default class FieldMap {
             if (!sprite.visible) continue;
 
             let alpha = 1;
-            if (focus && sprite.zIndex > focus.y) {
+            if (focus && sprite.seeThrough && sprite.zIndex > focus.y) {
                 const r = sprite.viewRect;
                 const bodyY = focus.y - OCCLUSION_BODY_OFFSET;
                 if (focus.x > r.left && focus.x < r.left + r.width && bodyY > r.top && bodyY < r.top + r.height) {

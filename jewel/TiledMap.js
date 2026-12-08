@@ -50,6 +50,7 @@ export function parseTiledMap(json, mapUrl) {
         objects: [],
         /** @type {MapObject | null} */
         spawn: null,
+        spawns: {},
     };
 
     for (const ts of json.tilesets || []) {
@@ -110,7 +111,9 @@ export function parseTiledMap(json, mapUrl) {
                         properties: toProps(obj.properties),
                     };
                     if (object.kind === "spawn") {
-                        map.spawn = map.spawn || object;
+                        // 이름 있는 도착 지점 (포탈로 들어올 때). 이름이 default 이거나 첫 번째가 기본
+                        map.spawns[object.name || "default"] = object;
+                        if (!map.spawn || object.name === "default") map.spawn = object;
                     } else {
                         map.objects.push(object);
                     }
