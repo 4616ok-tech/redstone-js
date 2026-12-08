@@ -231,7 +231,7 @@ export const OUTFITS = {
     },
     chimer: {
         tunic: "#1c7c8c", sleeve: "#15616d", pants: "#33364d", boot: "#4a3f35", belt: "#c99a2e",
-        hair: "#e8d5b5", head: "circlet", gem: "#66d9e8", back: "bells", apron: "#c5f6fa", weapon: "bell",
+        hair: "#3b4c7a", head: "circlet", gem: "#66d9e8", back: "bells", apron: "#c5f6fa", weapon: "bell",
     },
 };
 
@@ -380,8 +380,8 @@ const drawAttackArm = (c, outfit, fx, fy, pose, bob, OUT, SLEEVE, SKIN) => {
         const ex = kx + dx * 7, ey = ky + dy * 7;
         c.oPoly([[kx + px * 1.5, ky + py * 1.5], [ex + px * 3.5, ey + py * 3.5], [ex - px * 3.5, ey - py * 3.5], [kx - px * 1.5, ky - py * 1.5]], GOLD, OUT);
         c.rect(ex - dx - 0.5, ey - dy - 0.5, 1, 1, hex("#5c4a1e"));
-        // 내지르는 장: 종 입구 앞으로 퍼지는 소리 호 2개
-        if (pose.reach >= 11) {
+        // 내지르는 장: 종 입구 앞으로 퍼지는 소리 호 2개 (바로 위를 볼 때는 종이 머리에 가려 호만 뜨므로 그리지 않음)
+        if (pose.reach >= 11 && fy > -0.9) {
             const a0 = Math.atan2(dy, dx);
             for (const rad of [4, 7]) {
                 for (let a = -50; a <= 50; a += 5) {
