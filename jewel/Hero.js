@@ -132,6 +132,8 @@ export default class Hero {
          * 스킬은 기본 모습 이름으로 두고, 공명하면 같은 자리의 공명 스킬로 바뀜 (resolveSkill)
          */
         this.quickbar = Array(QUICK_SLOTS).fill(null);
+        /** 한 번이라도 골라 본 직업 (처음 고른 직업만 시작 무기를 받음) */
+        this.jobsTried = new Set();
         /** 공격 동작 중이면 { t, frames, fps, trigger, fired } */
         this.attackAnim = null;
         /** 이번 프레임에 공격 동작의 발사 프레임에 닿았으면 true (원작 코드의 isTriggerFrame) */

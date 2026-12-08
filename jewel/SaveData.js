@@ -10,7 +10,7 @@ export const SAVE_VERSION = 1;
 /**
  * @typedef {{
  *   version: number, savedAt: string,
- *   job: string, form: string, level: number, exp: number, hp: number, cp: number, weaponSet: number,
+ *   job: string, jobsTried: string[], form: string, level: number, exp: number, hp: number, cp: number, weaponSet: number,
  *   attributes: Record<string, number>, skillLevels: Record<string, number>,
  *   inventory: { gold: number, slots: any[] }, storage: { gold: number, slots: any[] },
  *   equipment: Record<string, any>, quickbar: any[], quests: Record<string, any>,
@@ -99,6 +99,7 @@ export default {
             version: data.version,
             savedAt: String(data.savedAt || ""),
             job: data.job,
+            jobsTried: Array.isArray(data.jobsTried) ? data.jobsTried.filter(k => typeof k === "string") : [],
             form: data.form === "resonance" ? "resonance" : "base",
             level: toInt(data.level, 1),
             exp: toInt(data.exp),
@@ -125,6 +126,7 @@ export default {
             version: SAVE_VERSION,
             savedAt: new Date().toISOString(),
             job: hero.jobKey,
+            jobsTried: [...hero.jobsTried],
             form: hero.form,
             level: hero.level,
             exp: hero.exp,
@@ -161,6 +163,7 @@ export default {
         const hero = game.hero;
         hero.level = data.level;
         hero.exp = Math.min(data.exp, Math.max(0, hero.expToNext - 1));
+        hero.jobsTried = new Set([hero.jobKey, data.job, ...data.jobsTried]);
 
         // 능력치: 아는 이름만, 받은 포인트보다 많으면 다시 나눔
         const attrs = Object.fromEntries(Object.keys(hero.attributes).map(k => [k, toInt(data.attributes[k])]));

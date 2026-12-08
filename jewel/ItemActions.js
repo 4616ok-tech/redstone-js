@@ -111,6 +111,75 @@ export default class ItemActions {
         return slots.find(s => !eq[s]) || slots[0];
     }
 
+    /**
+     * 직업을 바꾼 뒤(또는 저장을 불러온 뒤) 무기 정리
+     * 1. 무기1·2 칸에서 지금 직업이 쓸 수 없는 무기는 가방으로 (가방이 가득 차면 칸에 그대로)
+     * 2. grant 면 그 직업의 시작 무기(startItems)를 보통 등급으로 가방에
+     * 3. 무기1 칸이 비어 있으면 가방에서 가장 좋은 맞는 무기를 장착 (무기2 칸은 1에서 비운 경우에만)
+     * @param {{ grant?: boolean }} [options]
+     * @returns {{ stored: string[], kept: string[], granted: string[], equipped: string[], grantFailed: boolean }} 아이템 이름 목록
+     */
+    fitWeaponsToJob({ grant = false } = {}) {
+        const hero = this.hero;
+        const inventory = this.inventory;
+        const result = { stored: [], kept: [], granted: [], equipped: [], grantFailed: false };
+        const weaponSlots = slotsForKind("weapon");
+        const cleared = new Set();
+        for (const slot of weaponSlots) {
+            const item = hero.equipment[slot];
+            if (!item || !hero.equipProblem(item)) continue;
+            if (inventory.canAdd(item)) {
+                inventory.add(item);
+                delete hero.equipment[slot];
+                cleared.add(slot);
+                result.stored.push(Items.displayName(item));
+            } else {
+                result.kept.push(Items.displayName(item));
+            }
+        }
+        if (grant) {
+            for (const entry of hero.job.def.startItems || []) {
+                const [id, count = 1] = Array.isArray(entry) ? entry : [entry, 1];
+                if (!Items.def(id)) continue;
+                const item = Items.create(id, { count, grade: "normal" });
+                if (!inventory.canAdd(item)) {
+                    result.grantFailed = true;
+                    continue;
+                }
+                inventory.add(item);
+                result.granted.push(Items.displayName(item));
+            }
+        }
+        for (const slot of weaponSlots) {
+            if (hero.equipment[slot] || (slot !== "weapon" && !cleared.has(slot))) continue;
+            const index = this.bestWeaponIndex();
+            if (index < 0) break;
+            hero.equipment[slot] = inventory.slots[index];
+            inventory.slots[index] = null;
+            result.equipped.push(Items.displayName(hero.equipment[slot]));
+        }
+        hero.recalcStats();
+        inventory.changed();
+        return result;
+    }
+
+    /** 가방에서 지금 직업이 쓸 수 있는 가장 좋은 무기 칸 (필요 레벨 → 공격력 → 앞 칸). 없으면 -1 */
+    bestWeaponIndex() {
+        const hero = this.hero;
+        let best = -1, bestLevel = -Infinity, bestAttack = -Infinity;
+        this.inventory.slots.forEach((item, index) => {
+            const def = Items.def(item?.id);
+            if (def?.kind !== "weapon" || hero.equipProblem(item)) return;
+            const level = def.level ?? 1, attack = Items.stats(item).attack ?? 0;
+            if (level > bestLevel || (level === bestLevel && attack > bestAttack)) {
+                best = index;
+                bestLevel = level;
+                bestAttack = attack;
+            }
+        });
+        return best;
+    }
+
     /** 무기 1 ↔ 2 */
     swapWeapon() {
         const hero = this.hero;

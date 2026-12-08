@@ -147,6 +147,8 @@ class Game {
             });
             if (save) {
                 SaveData.apply(this, save);
+                // 예전 버전에서 직업을 바꿔 남은 맞지 않는 무기도 여기서 정리
+                this.itemActions.fitWeaponsToJob();
             } else {
                 // 새로 시작 (예전 버전의 레벨은 옮겨 옴)
                 if (legacy) {
@@ -154,6 +156,7 @@ class Game {
                     this.hero.exp = Math.min(legacy.exp, this.hero.expToNext - 1);
                 }
                 this.giveStartItems();
+                this.hero.jobsTried.add(this.hero.jobKey);
             }
             const spawn = save && save.map === this.map.key && Number.isFinite(save.x) && Number.isFinite(save.y) && !this.map.isBlockedAt(save.x, save.y)
                 ? { x: save.x, y: save.y }
@@ -209,11 +212,36 @@ class Game {
      */
     changeJob(key) {
         const job = this.jobs[key];
-        if (!job || !this.hero || key === this.hero.jobKey) return;
-        this.hero.setJob(job);
+        const hero = this.hero;
+        if (!job || !hero || key === hero.jobKey) return;
+        // 처음 고른 직업은 시작 무기를 받음 (가방이 가득 차서 못 받으면 다음에 다시)
+        const first = !hero.jobsTried.has(key);
+        hero.setJob(job);
+        const result = this.itemActions.fitWeaponsToJob({ grant: first });
+        if (!result.grantFailed) hero.jobsTried.add(key);
         this.showJob();
         this.save();
+        this.noticeWeapons(job, result);
         window.dispatchEvent(new CustomEvent("jewel:jobChange", { detail: key }));
+    }
+
+    /** 직업을 바꾸며 무기가 바뀌었으면 한 줄 안내 (예: "종술사 — 낡은 단검 → 가방, 놋쇠 손종 받음·장착") */
+    noticeWeapons(job, { stored, granted, equipped, grantFailed }) {
+        if (stored.length || granted.length || equipped.length) this.sound?.play("equip");
+        if (grantFailed) {
+            this.message("가방이 가득 차서 시작 무기를 받지 못했습니다.");
+            return;
+        }
+        const parts = [];
+        if (stored.length) parts.push(`${stored.join(", ")} → 가방`);
+        const left = [...equipped];
+        for (const name of granted) {
+            const i = left.indexOf(name);
+            if (i >= 0) left.splice(i, 1);
+            parts.push(`${name} 받음${i >= 0 ? "·장착" : ""}`);
+        }
+        if (left.length) parts.push(`${left.join(", ")} 장착`);
+        if (parts.length) this.message(`${job.def.name || job.key} — ${parts.join(", ")}`);
     }
 
     /** 직업 목록 (화면의 직업 변경 패널용) */
