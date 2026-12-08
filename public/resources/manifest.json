@@ -1,0 +1,22 @@
+{
+  "title": "보석 이야기",
+  "startMap": "meadow",
+  "maps": {
+    "meadow": "maps/meadow.tmj"
+  },
+  "hero": {
+    "spritesheet": "characters/hero.json",
+    "anchor": [0.5, 0.9],
+    "speed": 240,
+    "animationSpeed": 0.15
+  },
+  "objects": {
+    "tree": { "image": "objects/tree.png", "anchor": [0.5, 0.94], "blocking": true },
+    "pine": { "image": "objects/pine.png", "anchor": [0.5, 0.94], "blocking": true },
+    "rock": { "image": "objects/rock.png", "anchor": [0.5, 0.85], "blocking": true },
+    "bush": { "image": "objects/bush.png", "anchor": [0.5, 0.88], "blocking": false },
+    "gem_blue": { "image": "objects/gem_blue.png", "anchor": [0.5, 0.9], "blocking": true },
+    "gem_rose": { "image": "objects/gem_rose.png", "anchor": [0.5, 0.9], "blocking": true },
+    "gem_green": { "image": "objects/gem_green.png", "anchor": [0.5, 0.9], "blocking": true }
+  }
+}

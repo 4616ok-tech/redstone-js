@@ -1,4 +1,4 @@
-import RedStone from "../game/RedStone";
+import Game from "../jewel/Game";
 
-console.log("Red Stone Online");
-RedStone.init();
+console.log("보석 이야기");
+Game.init();

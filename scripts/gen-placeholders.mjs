@@ -1,0 +1,630 @@
+#!/usr/bin/env node
+/**
+ * 보석 이야기 — 임시(placeholder) 리소스 생성기
+ *
+ * 실행:  node scripts/gen-placeholders.mjs
+ *
+ * public/resources/ 아래의 타일셋·맵·오브젝트·주인공 이미지와 public/favicon.png 를
+ * 코드로 그려서 덮어씁니다. 외부 라이브러리 없이 Node.js 기본 모듈만 사용합니다.
+ * 직접 만든 리소스로 교체한 파일이 있다면, 이 스크립트를 다시 실행하면 덮어써지니 주의하세요.
+ * 자세한 교체 방법은 docs/RESOURCES.md 를 참고하세요.
+ */
+import { deflateSync } from "node:zlib";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const PUBLIC_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "public");
+const OUT = join(PUBLIC_DIR, "resources");
+
+const write = (relPath, data, base = OUT) => {
+    const full = join(base, relPath);
+    mkdirSync(dirname(full), { recursive: true });
+    writeFileSync(full, data);
+    console.log("  wrote", full.replace(PUBLIC_DIR, "public"));
+};
+
+// ---------------------------------------------------------------- PNG 인코더
+const CRC_TABLE = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+        let c = n;
+        for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+        t[n] = c >>> 0;
+    }
+    return t;
+})();
+
+const crc32 = (buf) => {
+    let c = 0xffffffff;
+    for (const b of buf) c = CRC_TABLE[(c ^ b) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+};
+
+const pngChunk = (type, data) => {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length);
+    const body = Buffer.concat([Buffer.from(type, "ascii"), data]);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(body));
+    return Buffer.concat([len, body, crc]);
+};
+
+const encodePNG = (w, h, rgba) => {
+    const stride = w * 4;
+    const raw = Buffer.alloc((stride + 1) * h);
+    for (let y = 0; y < h; y++) {
+        raw[y * (stride + 1)] = 0; // filter: none
+        Buffer.from(rgba.buffer, rgba.byteOffset + y * stride, stride).copy(raw, y * (stride + 1) + 1);
+    }
+    const ihdr = Buffer.alloc(13);
+    ihdr.writeUInt32BE(w, 0);
+    ihdr.writeUInt32BE(h, 4);
+    ihdr[8] = 8; // bit depth
+    ihdr[9] = 6; // RGBA
+    return Buffer.concat([
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+        pngChunk("IHDR", ihdr),
+        pngChunk("IDAT", deflateSync(raw, { level: 9 })),
+        pngChunk("IEND", Buffer.alloc(0)),
+    ]);
+};
+
+// ---------------------------------------------------------------- 간단한 래스터라이저
+const hex = (s, a = 1) => {
+    const n = parseInt(s.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255, a];
+};
+const shade = ([r, g, b, a], k) => [Math.min(255, r * k), Math.min(255, g * k), Math.min(255, b * k), a];
+
+class Canvas {
+    constructor(w, h) {
+        this.w = w;
+        this.h = h;
+        this.px = new Uint8ClampedArray(w * h * 4);
+    }
+
+    blend(x, y, [r, g, b, a]) {
+        x = Math.floor(x);
+        y = Math.floor(y);
+        if (x < 0 || y < 0 || x >= this.w || y >= this.h || a <= 0) return;
+        const p = this.px;
+        const i = (y * this.w + x) * 4;
+        const da = p[i + 3] / 255;
+        const oa = a + da * (1 - a);
+        p[i] = (r * a + p[i] * da * (1 - a)) / oa;
+        p[i + 1] = (g * a + p[i + 1] * da * (1 - a)) / oa;
+        p[i + 2] = (b * a + p[i + 2] * da * (1 - a)) / oa;
+        p[i + 3] = oa * 255;
+    }
+
+    rect(x, y, w, h, c) {
+        for (let j = Math.round(y); j < Math.round(y + h); j++)
+            for (let i = Math.round(x); i < Math.round(x + w); i++) this.blend(i, j, c);
+    }
+
+    ellipse(cx, cy, rx, ry, c) {
+        for (let j = Math.floor(cy - ry); j <= Math.ceil(cy + ry); j++)
+            for (let i = Math.floor(cx - rx); i <= Math.ceil(cx + rx); i++) {
+                const dx = (i + 0.5 - cx) / rx;
+                const dy = (j + 0.5 - cy) / ry;
+                if (dx * dx + dy * dy <= 1) this.blend(i, j, c);
+            }
+    }
+
+    poly(pts, c) {
+        const xs = pts.map(p => p[0]);
+        const ys = pts.map(p => p[1]);
+        for (let j = Math.floor(Math.min(...ys)); j <= Math.ceil(Math.max(...ys)); j++)
+            for (let i = Math.floor(Math.min(...xs)); i <= Math.ceil(Math.max(...xs)); i++) {
+                const x = i + 0.5, y = j + 0.5;
+                let inside = false;
+                for (let a = 0, b = pts.length - 1; a < pts.length; b = a++) {
+                    const [xa, ya] = pts[a], [xb, yb] = pts[b];
+                    if ((ya > y) !== (yb > y) && x < ((xb - xa) * (y - ya)) / (yb - ya) + xa) inside = !inside;
+                }
+                if (inside) this.blend(i, j, c);
+            }
+    }
+
+    // 1px 외곽선이 있는 도형
+    oRect(x, y, w, h, fill, line) {
+        this.rect(x - 1, y - 1, w + 2, h + 2, line);
+        this.rect(x, y, w, h, fill);
+    }
+
+    oEllipse(cx, cy, rx, ry, fill, line) {
+        this.ellipse(cx, cy, rx + 1, ry + 1, line);
+        this.ellipse(cx, cy, rx, ry, fill);
+    }
+
+    oPoly(pts, fill, line) {
+        for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) this.poly(pts.map(([x, y]) => [x + dx, y + dy]), line);
+        this.poly(pts, fill);
+    }
+
+    blit(src, ox, oy) {
+        for (let y = 0; y < src.h; y++)
+            for (let x = 0; x < src.w; x++) {
+                const si = (y * src.w + x) * 4;
+                const di = ((oy + y) * this.w + ox + x) * 4;
+                for (let k = 0; k < 4; k++) this.px[di + k] = src.px[si + k];
+            }
+    }
+
+    png() {
+        return encodePNG(this.w, this.h, this.px);
+    }
+}
+
+// 시드 고정 난수 (매번 같은 결과)
+const makeRng = (seed) => () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+
+// ---------------------------------------------------------------- 타일셋 (64x32 타일 8종)
+const TILE_W = 64;
+const TILE_H = 32;
+const TILESET_COLUMNS = 4;
+
+export const TILES = [
+    { id: 0, name: "grass", base: "#5d9c3f", extra: "blades" },
+    { id: 1, name: "grass-light", base: "#6cab47", extra: "blades" },
+    { id: 2, name: "grass-flowers", base: "#5d9c3f", extra: "flowers" },
+    { id: 3, name: "dirt", base: "#a27b4f", extra: "pebbles" },
+    { id: 4, name: "water", base: "#3a78b5", extra: "waves", blocked: true },
+    { id: 5, name: "sand", base: "#d8c48d", extra: "dots" },
+    { id: 6, name: "stone", base: "#9a9a92", extra: "bricks" },
+    { id: 7, name: "grass-dark", base: "#4a8535", extra: "blades" },
+];
+const T = Object.fromEntries(TILES.map(t => [t.name, t.id]));
+
+const drawTile = (c, ox, oy, def, rnd) => {
+    const base = hex(def.base);
+    for (let y = 0; y < TILE_H; y++)
+        for (let x = 0; x < TILE_W; x++) c.blend(ox + x, oy + y, shade(base, 0.93 + rnd() * 0.14));
+
+    const dot = (x, y, w, h, color) => c.rect(ox + x, oy + y, w, h, color);
+    const rx = () => Math.floor(rnd() * TILE_W);
+    const ry = () => Math.floor(rnd() * TILE_H);
+
+    if (def.extra === "blades" || def.extra === "flowers") {
+        for (let i = 0; i < 22; i++) dot(rx(), ry(), 1, 3, shade(base, rnd() < 0.5 ? 0.78 : 1.18));
+    }
+    if (def.extra === "flowers") {
+        const colors = ["#ffffff", "#ffe066", "#ff8fab", "#b8c0ff"];
+        for (let i = 0; i < 7; i++) dot(rx(), ry(), 2, 2, hex(colors[i % colors.length]));
+    }
+    if (def.extra === "pebbles") {
+        for (let i = 0; i < 9; i++) dot(rx(), ry(), 2, 2, shade(base, rnd() < 0.5 ? 0.75 : 1.2));
+    }
+    if (def.extra === "waves") {
+        for (let i = 0; i < 6; i++) dot(rx(), ry(), 7, 1, hex("#9fd3ff", 0.55));
+    }
+    if (def.extra === "dots") {
+        for (let i = 0; i < 24; i++) dot(rx(), ry(), 1, 1, shade(base, 0.82));
+    }
+    if (def.extra === "bricks") {
+        const line = shade(base, 0.72);
+        dot(0, 15, TILE_W, 1, line);
+        dot(0, 31, TILE_W, 1, line);
+        for (const x of [0, 32]) dot(x, 0, 1, 15, line);
+        for (const x of [16, 48]) dot(x, 16, 1, 15, line);
+    }
+};
+
+const makeTileset = () => {
+    const rows = Math.ceil(TILES.length / TILESET_COLUMNS);
+    const c = new Canvas(TILESET_COLUMNS * TILE_W, rows * TILE_H);
+    const rnd = makeRng(7);
+    TILES.forEach(def => drawTile(c, (def.id % TILESET_COLUMNS) * TILE_W, Math.floor(def.id / TILESET_COLUMNS) * TILE_H, def, rnd));
+    return c;
+};
+
+// ---------------------------------------------------------------- 오브젝트
+const OUTLINE = hex("#1f2a1c");
+
+const drawTree = () => {
+    const c = new Canvas(96, 128);
+    c.ellipse(48, 119, 30, 8, [0, 0, 0, 0.28]);
+    c.oRect(42, 84, 12, 36, hex("#6b4226"), hex("#3b2414"));
+    c.rect(44, 86, 3, 32, hex("#8a5a35"));
+    const blobs = [[48, 58, 34], [26, 72, 22], [70, 72, 22], [48, 30, 24], [30, 44, 20], [66, 44, 20]];
+    blobs.forEach(([x, y, r]) => c.ellipse(x, y, r + 1.5, r + 1.5, OUTLINE));
+    blobs.forEach(([x, y, r]) => c.ellipse(x, y, r, r, hex("#3f8f3a")));
+    blobs.forEach(([x, y, r]) => c.ellipse(x - r * 0.3, y - r * 0.3, r * 0.5, r * 0.45, hex("#5fb04f", 0.85)));
+    return c;
+};
+
+const drawPine = () => {
+    const c = new Canvas(80, 128);
+    c.ellipse(40, 120, 24, 7, [0, 0, 0, 0.28]);
+    c.oRect(36, 98, 8, 22, hex("#6b4226"), hex("#3b2414"));
+    const tiers = [
+        [[40, 56], [76, 104], [4, 104]],
+        [[40, 30], [70, 78], [10, 78]],
+        [[40, 6], [64, 50], [16, 50]],
+    ];
+    tiers.forEach(pts => {
+        c.oPoly(pts, hex("#2d6a4f"), OUTLINE);
+        c.poly([pts[0], [pts[0][0] - 4, pts[1][1] - 6], [pts[2][0] + 8, pts[2][1] - 2]], hex("#40916c", 0.9));
+    });
+    return c;
+};
+
+const drawRock = () => {
+    const c = new Canvas(56, 40);
+    c.ellipse(28, 34, 22, 5, [0, 0, 0, 0.28]);
+    c.oEllipse(28, 24, 20, 12, hex("#8d8f94"), hex("#3f4145"));
+    c.ellipse(21, 19, 10, 6, hex("#b5b7bc", 0.9));
+    c.rect(33, 22, 1, 5, hex("#55575c"));
+    c.rect(34, 26, 3, 1, hex("#55575c"));
+    return c;
+};
+
+const drawBush = () => {
+    const c = new Canvas(56, 40);
+    c.ellipse(28, 35, 22, 5, [0, 0, 0, 0.28]);
+    const blobs = [[16, 26, 12], [40, 26, 12], [28, 18, 13]];
+    blobs.forEach(([x, y, r]) => c.ellipse(x, y, r + 1, r + 1, OUTLINE));
+    blobs.forEach(([x, y, r]) => c.ellipse(x, y, r, r, hex("#4c9a2a")));
+    blobs.forEach(([x, y, r]) => c.ellipse(x - 3, y - 3, r * 0.5, r * 0.45, hex("#6cbf43", 0.85)));
+    [[14, 24], [24, 14], [38, 22], [30, 28]].forEach(([x, y]) => c.rect(x, y, 2, 2, hex("#d6455d")));
+    return c;
+};
+
+const GEM_PALETTES = {
+    blue: ["#a8e6ff", "#4cc9f0", "#1d7fb3"],
+    rose: ["#ffc2dd", "#f06ba8", "#a8326b"],
+    green: ["#b9f5c8", "#47d18c", "#1f8a54"],
+};
+
+const drawShard = (c, top, right, bottom, left, [light, mid, dark]) => {
+    const line = hex("#1c2833");
+    c.oPoly([top, right, bottom, left], hex(mid), line);
+    c.poly([top, right, bottom], hex(dark));
+    c.poly([top, [(top[0] + left[0]) / 2 + 1, (top[1] + left[1]) / 2], [top[0], (top[1] + bottom[1]) / 2]], hex(light, 0.8));
+};
+
+const drawGem = (palette) => {
+    const c = new Canvas(48, 72);
+    c.ellipse(24, 64, 16, 4.5, [0, 0, 0, 0.3]);
+    c.oEllipse(24, 61, 13, 5, hex("#8d8f94"), hex("#3f4145"));
+    drawShard(c, [12, 28], [18, 42], [15, 60], [6, 44], palette);
+    drawShard(c, [37, 32], [42, 47], [33, 60], [30, 45], palette);
+    drawShard(c, [24, 6], [33, 30], [24, 60], [15, 30], palette);
+    c.rect(19, 14, 3, 1, hex("#ffffff"));
+    c.rect(20, 13, 1, 3, hex("#ffffff"));
+    return c;
+};
+
+// ---------------------------------------------------------------- 주인공 (모험가)
+// 보라색 고깔모자에 파란 보석을 단 모험가. 8방향 x (서기 1프레임 + 달리기 4프레임)
+const HERO_W = 48;
+const HERO_H = 64;
+export const HERO_DIRECTIONS = ["down", "down-left", "left", "up-left", "up", "up-right", "right", "down-right"];
+const S = Math.SQRT1_2;
+const FACING = {
+    "down": [0, 1], "down-left": [-S, S], "left": [-1, 0], "up-left": [-S, -S],
+    "up": [0, -1], "up-right": [S, -S], "right": [1, 0], "down-right": [S, S],
+};
+const RUN_SWING = [1, 0, -1, 0];
+const RUN_BOB = [0, 1, 0, 1];
+
+const drawHero = (dir, swing, bob) => {
+    const c = new Canvas(HERO_W, HERO_H);
+    const [fx, fy] = FACING[dir];
+    const OUT = hex("#2a1f1a");
+    const SKIN = hex("#f2c79b"), HAIR = hex("#5b3a29");
+    const TUNIC = hex("#2f6db5"), SLEEVE = hex("#24548c");
+    const PANTS = hex("#3d2b1f"), BOOT = hex("#5a3a22");
+    const BELT = hex("#6b4423"), GOLD = hex("#e9c46a"), PACK = hex("#8b5a2b");
+    const HAT = hex("#6a3d9a"), HAT_DARK = hex("#4e2c73"), GEM = hex("#4cc9f0");
+    const side = Math.abs(fx) > 0.9;
+
+    c.ellipse(24, 57, 13, 4.5, [0, 0, 0, 0.33]);
+
+    // 옆을 볼 때는 등 뒤로 가방이 살짝 보임
+    if (fy < 0.3 && fy >= -0.3) c.oRect(24 - fx * 10 - 5, 33 - bob, 10, 12, PACK, OUT);
+
+    // 다리
+    if (side) {
+        for (const k of [1, -1]) {
+            const x = 21 + k * swing * 3 * fx;
+            c.oRect(x, 46, 6, 9, PANTS, OUT);
+            c.rect(x, 52, 6, 3, BOOT);
+        }
+    } else {
+        const legs = [[17, swing > 0 ? 2 : 0], [25, swing < 0 ? 2 : 0]];
+        for (const [x, lift] of legs) {
+            c.oRect(x, 46, 6, 9 - lift, PANTS, OUT);
+            c.rect(x, 52 - lift, 6, 3, BOOT);
+        }
+    }
+
+    // 몸통
+    c.oEllipse(24, 39 - bob, 11, 10, TUNIC, OUT);
+    c.rect(14, 42 - bob, 20, 3, BELT);
+    if (fy >= -0.3) c.rect(23 + fx * 7, 42 - bob, 3, 3, GOLD);
+
+    // 팔
+    if (side) {
+        const ax = 24 + fx * 2 + swing * 3 * fx;
+        c.oEllipse(ax, 40 - bob, 3.5, 5, SLEEVE, OUT);
+        c.ellipse(ax, 44 - bob, 2.5, 2.5, SKIN);
+    } else {
+        for (const [ax, k] of [[12, 1], [36, -1]]) {
+            const ay = 39 - bob + k * swing * 1.5;
+            c.oEllipse(ax, ay, 3.5, 5, SLEEVE, OUT);
+            c.ellipse(ax, ay + 4, 2.5, 2.5, SKIN);
+        }
+    }
+
+    // 뒤를 볼 때는 가방이 몸 앞(화면 쪽)에 보임
+    if (fy < -0.3) {
+        c.oRect(17 - fx * 3, 32 - bob, 14, 12, PACK, OUT);
+        c.rect(17 - fx * 3, 32 - bob, 14, 3, shade(PACK, 1.2));
+    }
+
+    // 머리: 구 표면의 법선으로 얼굴/머리카락 영역을 정함
+    const hx = 24, hy = 21 - bob, r = 11;
+    c.ellipse(hx, hy, r + 1, r + 1, OUT);
+    for (let y = Math.floor(hy - r); y <= Math.ceil(hy + r); y++)
+        for (let x = Math.floor(hx - r); x <= Math.ceil(hx + r); x++) {
+            const u = (x + 0.5 - hx) / r, v = (y + 0.5 - hy) / r;
+            if (u * u + v * v > 1) continue;
+            const w = Math.sqrt(1 - u * u - v * v);
+            const face = u * fx + w * fy > 0.25 && v > -0.3;
+            c.blend(x, y, face ? SKIN : HAIR);
+        }
+
+    // 눈
+    for (const s of [-0.38, 0.38]) {
+        let ex = fx * 0.92 + fy * s, ey = -0.1, ez = fy * 0.92 - fx * s;
+        const len = Math.hypot(ex, ey, ez);
+        ex /= len; ey /= len; ez /= len;
+        if (ez > 0.15) c.rect(Math.round(hx + ex * r * 0.9) - 1, Math.round(hy - ey * r * 0.9), 2, 3, hex("#2b1d16"));
+    }
+
+    // 고깔모자 + 보석
+    c.oPoly([[hx - 9, hy - 7], [hx + 9, hy - 7], [hx - fx * 7, hy - 25 - fy * 2]], HAT, OUT);
+    c.oEllipse(hx, hy - 7, 13, 3.5, HAT_DARK, OUT);
+    if (fy > -0.4) {
+        const gx = hx + fx * 4, gy = hy - 13 + fy;
+        c.oPoly([[gx, gy - 3], [gx + 3, gy], [gx, gy + 3], [gx - 3, gy]], GEM, OUT);
+        c.blend(gx - 1, gy - 1, hex("#ffffff"));
+    }
+    return c;
+};
+
+const makeHeroSheet = () => {
+    const cols = 1 + RUN_SWING.length;
+    const sheet = new Canvas(cols * HERO_W, HERO_DIRECTIONS.length * HERO_H);
+    const frames = {};
+    const animations = {};
+    const addFrame = (name, col, row) => {
+        frames[name] = {
+            frame: { x: col * HERO_W, y: row * HERO_H, w: HERO_W, h: HERO_H },
+            rotated: false,
+            trimmed: false,
+            spriteSourceSize: { x: 0, y: 0, w: HERO_W, h: HERO_H },
+            sourceSize: { w: HERO_W, h: HERO_H },
+        };
+        return name;
+    };
+
+    HERO_DIRECTIONS.forEach((dir, row) => {
+        sheet.blit(drawHero(dir, 0, 0), 0, row * HERO_H);
+        animations[`stand_${dir}`] = [addFrame(`hero_${dir}_stand`, 0, row)];
+        animations[`run_${dir}`] = RUN_SWING.map((swing, i) => {
+            sheet.blit(drawHero(dir, swing, RUN_BOB[i]), (i + 1) * HERO_W, row * HERO_H);
+            return addFrame(`hero_${dir}_run${i}`, i + 1, row);
+        });
+    });
+
+    const json = {
+        frames,
+        animations,
+        meta: { image: "hero.png", format: "RGBA8888", size: { w: sheet.w, h: sheet.h }, scale: "1" },
+    };
+    return { sheet, json };
+};
+
+// ---------------------------------------------------------------- 맵 (Tiled .tmj)
+const MAP_W = 64;
+const MAP_H = 96;
+
+const makeValueNoise = (rnd, cell) => {
+    const gw = Math.ceil(MAP_W / cell) + 2, gh = Math.ceil(MAP_H / cell) + 2;
+    const grid = Array.from({ length: gw * gh }, rnd);
+    const smooth = t => t * t * (3 - 2 * t);
+    return (x, y) => {
+        const gx = x / cell, gy = y / cell;
+        const x0 = Math.floor(gx), y0 = Math.floor(gy);
+        const tx = smooth(gx - x0), ty = smooth(gy - y0);
+        const g = (i, j) => grid[(y0 + j) * gw + (x0 + i)];
+        const a = g(0, 0) + (g(1, 0) - g(0, 0)) * tx;
+        const b = g(0, 1) + (g(1, 1) - g(0, 1)) * tx;
+        return a + (b - a) * ty;
+    };
+};
+
+const makeMap = () => {
+    const rnd = makeRng(20261208);
+    const groundNoise = makeValueNoise(rnd, 7);
+    const forestNoise = makeValueNoise(rnd, 9);
+    const ground = new Array(MAP_W * MAP_H);
+    const idx = (c, r) => r * MAP_W + c;
+    const tags = new Array(MAP_W * MAP_H).fill(null); // path / water / sand / plaza
+
+    for (let r = 0; r < MAP_H; r++)
+        for (let c = 0; c < MAP_W; c++) {
+            const n = groundNoise(c, r);
+            let t = n < 0.34 ? T["grass-dark"] : n < 0.6 ? T.grass : T["grass-light"];
+            if (t !== T["grass-dark"] && rnd() < 0.035) t = T["grass-flowers"];
+            ground[idx(c, r)] = t;
+        }
+
+    // 구불구불한 흙길 (위에서 아래로)
+    const pathCenter = r => Math.round(31 + 6 * Math.sin(r / 11) + 3 * Math.sin(r / 5.3));
+    for (let r = 0; r < MAP_H; r++) {
+        const cx = pathCenter(r);
+        for (const c of [cx - 1, cx]) { ground[idx(c, r)] = T.dirt; tags[idx(c, r)] = "path"; }
+    }
+
+    // 연못 + 모래 테두리
+    const pond = { c: 49, r: 30, rc: 7.5, rr: 12 };
+    for (let r = 0; r < MAP_H; r++)
+        for (let c = 0; c < MAP_W; c++) {
+            const d = ((c - pond.c) / pond.rc) ** 2 + ((r - pond.r) / pond.rr) ** 2;
+            if (d <= 1) { ground[idx(c, r)] = T.water; tags[idx(c, r)] = "water"; }
+            else if (d <= 1.4) { ground[idx(c, r)] = T.sand; tags[idx(c, r)] = "sand"; }
+        }
+
+    // 연못으로 가는 갈림길
+    const branchRow = 33;
+    for (let c = pathCenter(branchRow); c < pond.c; c++)
+        for (const r of [branchRow, branchRow + 1])
+            if (!tags[idx(c, r)]) { ground[idx(c, r)] = T.dirt; tags[idx(c, r)] = "path"; }
+
+    // 출발 지점 광장 (돌바닥)
+    const plazaRow = 62;
+    const plazaCol = pathCenter(plazaRow);
+    const plaza = { c0: plazaCol - 6, c1: plazaCol + 5, r0: plazaRow - 7, r1: plazaRow + 6 };
+    for (let r = plaza.r0; r <= plaza.r1; r++)
+        for (let c = plaza.c0; c <= plaza.c1; c++) { ground[idx(c, r)] = T.stone; tags[idx(c, r)] = "plaza"; }
+
+    const spawn = { x: plazaCol * TILE_W, y: (plazaRow + 0.5) * TILE_H };
+
+    // 오브젝트 배치
+    const objects = [];
+    const used = new Set();
+    let nextId = 1;
+    const nearSpawn = (c, r) => Math.abs(c - plazaCol) <= 3 && Math.abs(r - plazaRow) <= 5;
+    const place = (type, c, r, jitter = true) => {
+        if (c < 0 || r < 0 || c >= MAP_W || r >= MAP_H || used.has(idx(c, r)) || nearSpawn(c, r)) return false;
+        used.add(idx(c, r));
+        const x = c * TILE_W + TILE_W / 2 + (jitter ? Math.round((rnd() - 0.5) * 20) : 0);
+        const y = r * TILE_H + TILE_H / 2 + (jitter ? Math.round((rnd() - 0.5) * 8) : 0);
+        objects.push({ id: nextId++, name: "", type, x, y, point: true, width: 0, height: 0, rotation: 0, visible: true });
+        return true;
+    };
+    const isFree = (c, r) => !tags[idx(c, r)];
+    const randomTree = () => (rnd() < 0.55 ? "tree" : "pine");
+
+    // 보석: 광장 네 귀퉁이와 양옆, 연못가, 숲속
+    const gemKinds = ["gem_blue", "gem_rose", "gem_green"];
+    [[plaza.c0, plaza.r0], [plaza.c1, plaza.r0], [plaza.c0, plaza.r1], [plaza.c1, plaza.r1],
+        [plaza.c0, plazaRow], [plaza.c1, plazaRow]]
+        .forEach(([c, r], i) => place(gemKinds[i % 3], c, r, false));
+    for (let i = 0, placed = 0; i < 400 && placed < 5; i++) {
+        const c = Math.floor(rnd() * MAP_W), r = Math.floor(rnd() * MAP_H);
+        if (tags[idx(c, r)] === "sand" && place(gemKinds[placed % 3], c, r)) placed++;
+    }
+
+    // 가장자리 숲
+    for (let r = 0; r < MAP_H; r++)
+        for (let c = 0; c < MAP_W; c++) {
+            const edge = c < 2 || c >= MAP_W - 2 || r < 3 || r >= MAP_H - 3;
+            if (edge && isFree(c, r) && rnd() < 0.6) place(randomTree(), c, r);
+        }
+
+    // 안쪽 숲 덩어리
+    let forestGems = 0;
+    for (let r = 0; r < MAP_H; r++)
+        for (let c = 0; c < MAP_W; c++) {
+            if (!isFree(c, r) || forestNoise(c, r) < 0.64) continue;
+            if (forestGems < 4 && rnd() < 0.02) { if (place(gemKinds[forestGems % 3], c, r)) forestGems++; continue; }
+            if (rnd() < 0.38) place(randomTree(), c, r);
+        }
+
+    // 바위와 덤불
+    const scatter = (type, count) => {
+        for (let i = 0, n = 0; i < count * 20 && n < count; i++) {
+            const c = Math.floor(rnd() * MAP_W), r = Math.floor(rnd() * MAP_H);
+            if (isFree(c, r) && place(type, c, r)) n++;
+        }
+    };
+    scatter("rock", 45);
+    scatter("bush", 80);
+
+    objects.push({ id: nextId++, name: "출발 지점", type: "spawn", x: spawn.x, y: spawn.y, point: true, width: 0, height: 0, rotation: 0, visible: true });
+
+    return {
+        compressionlevel: -1,
+        type: "map",
+        version: "1.10",
+        tiledversion: "1.10.2",
+        orientation: "orthogonal",
+        renderorder: "right-down",
+        infinite: false,
+        width: MAP_W,
+        height: MAP_H,
+        tilewidth: TILE_W,
+        tileheight: TILE_H,
+        nextlayerid: 3,
+        nextobjectid: nextId,
+        properties: [{ name: "title", type: "string", value: "초록 들판" }],
+        layers: [
+            { id: 1, name: "ground", type: "tilelayer", x: 0, y: 0, width: MAP_W, height: MAP_H, opacity: 1, visible: true, data: ground.map(t => t + 1) },
+            { id: 2, name: "objects", type: "objectgroup", draworder: "topdown", x: 0, y: 0, opacity: 1, visible: true, objects },
+        ],
+        tilesets: [{
+            firstgid: 1,
+            name: "meadow-tiles",
+            image: "../tiles/meadow-tiles.png",
+            imagewidth: TILESET_COLUMNS * TILE_W,
+            imageheight: Math.ceil(TILES.length / TILESET_COLUMNS) * TILE_H,
+            tilewidth: TILE_W,
+            tileheight: TILE_H,
+            tilecount: TILES.length,
+            columns: TILESET_COLUMNS,
+            margin: 0,
+            spacing: 0,
+            tiles: TILES.filter(t => t.blocked).map(t => ({ id: t.id, properties: [{ name: "blocked", type: "bool", value: true }] })),
+        }],
+    };
+};
+
+// ---------------------------------------------------------------- 파비콘
+const makeFavicon = () => {
+    const c = new Canvas(64, 64);
+    const [light, mid, dark] = GEM_PALETTES.blue;
+    const line = hex("#1c2833");
+    const top = [[14, 22], [24, 10], [40, 10], [50, 22]];
+    c.oPoly([...top, [32, 56]], hex(mid), line);
+    c.poly([[14, 22], [50, 22], [32, 56]], hex(dark));
+    c.poly([[14, 22], [32, 22], [32, 56]], hex(mid));
+    c.poly([[24, 10], [40, 10], [34, 22], [30, 22]], hex(light));
+    c.rect(22, 16, 4, 1, hex("#ffffff"));
+    c.rect(23, 15, 1, 3, hex("#ffffff"));
+    return c;
+};
+
+// ---------------------------------------------------------------- 실행
+const main = () => {
+    console.log("보석 이야기 임시 리소스를 생성합니다.");
+    write("tiles/meadow-tiles.png", makeTileset().png());
+
+    write("objects/tree.png", drawTree().png());
+    write("objects/pine.png", drawPine().png());
+    write("objects/rock.png", drawRock().png());
+    write("objects/bush.png", drawBush().png());
+    write("objects/gem_blue.png", drawGem(GEM_PALETTES.blue).png());
+    write("objects/gem_rose.png", drawGem(GEM_PALETTES.rose).png());
+    write("objects/gem_green.png", drawGem(GEM_PALETTES.green).png());
+
+    const hero = makeHeroSheet();
+    write("characters/hero.png", hero.sheet.png());
+    write("characters/hero.json", JSON.stringify(hero.json, null, 2) + "\n");
+
+    write("maps/meadow.tmj", JSON.stringify(makeMap()) + "\n");
+
+    write("favicon.png", makeFavicon().png(), PUBLIC_DIR);
+    console.log("완료.");
+};
+
+main();

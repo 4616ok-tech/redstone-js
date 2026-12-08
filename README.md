@@ -1,32 +1,52 @@
-# RedStoneJS
-RedStoneJS is an unofficial project to bring "RED STONE ONLINE" to web browsers 
+# 보석 이야기
 
-無料オンラインゲーム「RED STONE」のファンメイドWEBゲームプロジェクト
+브라우저에서 바로 즐기는 2D 쿼터뷰 RPG입니다.
+지금은 임시 그래픽으로 만든 맵 "초록 들판"을 주인공이 돌아다닐 수 있는 첫 단계입니다.
 
-![image](https://user-images.githubusercontent.com/63048878/218090436-f658501e-6b25-4191-924f-de1d788712d5.png)
+![보석 이야기 화면](docs/images/screenshot.png)
 
-**Main demo page: <https://rs.sigr.io>**
+## 실행
 
-Overview
---------
+```bash
+yarn install
+yarn dev
+```
 
-This is a fan-made HTML5 project based on Red Stone Online (playable on browsers and mobiles)
+| 명령 | 하는 일 |
+|---|---|
+| `yarn dev` | 개발 서버 실행 |
+| `yarn build` | 배포용 빌드 (`dist/`) |
+| `yarn preview` | 빌드 결과 미리보기 |
+| `yarn gen:placeholders` | 임시 리소스 다시 생성 (`public/resources/`를 덮어씀) |
 
-Red Stone is 2D Fantasy MMORPG set in the fantasy world of Prandel.
+`master` 브랜치에 올리면 GitHub Actions가 GitHub Pages로 배포합니다.
+처음 한 번은 저장소 **Settings → Pages → Source**를 "GitHub Actions"로 설정해야 합니다.
 
-As you can see in the demo, only basic features are implemented and is still under development.
+## 조작
 
-If you're a dev and curious about our project, feel free to join us!
+- 이동: 방향키 또는 WASD
+- 마우스: 화면을 누른 채로 있으면 그 방향으로 이동
 
-- [Twitter (@LostMyCode)](https://twitter.com/LostMyCode)
-- [Issues](https://github.com/LostMyCode/redstone-js/issues)
-- [Discord Server](https://dc.sigr.io)
+## 폴더 구조
 
-Try it out now!
---------
+```
+jewel/               게임 코드 (진입점 Game.js)
+public/resources/    그림·맵 등 리소스 (manifest.json으로 관리)
+scripts/             임시 리소스 생성기
+docs/                문서
+src/                 React 화면 UI
+game/ engine/ ...    원래 RedStoneJS 코드 (일부 재사용, 나머지는 지금 불러오지 않음)
+```
 
-![rs-web-showcase](https://user-images.githubusercontent.com/63048878/218094281-95e9a996-4cc3-4e03-93d4-5d7892fdfb07.gif)
+## 문서
 
-Online demo page is available: <https://rs.sigr.io>
+- [리소스 교체 가이드](docs/RESOURCES.md): 그림·맵·주인공을 바꾸는 방법
+- [원래 구조와 바뀐 점](docs/MIGRATION.md): 원래 무엇이었고 무엇으로 바뀌었는지
+- [개발 계획](docs/ROADMAP.md)
+- [출처](docs/CREDITS.md)
 
+## 출처
 
+엔진은 LostMyCode의 [RedStoneJS](https://github.com/LostMyCode/redstone-js)(MIT) 코드를 바탕으로 합니다.
+카메라·입력 처리 코드를 그대로 쓰고, 맵 렌더링과 이동은 같은 구조로 새로 작성했습니다.
+리소스는 모두 새로 만든 것을 사용합니다.

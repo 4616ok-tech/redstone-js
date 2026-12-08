@@ -1,6 +1,3 @@
-import Camera from "./Camera";
-import RedStone from "./RedStone";
-
 export default new class Listener {
 
     constructor() {
@@ -19,6 +16,8 @@ export default new class Listener {
         window.addEventListener("mousemove", this.handleMouseMove);
         window.addEventListener("mousedown", this.handleMouseDown);
         window.addEventListener("mouseup", this.handleMouseUp);
+        // 창이 포커스를 잃으면 keyup 이 오지 않으므로 눌린 키를 비움
+        window.addEventListener("blur", () => this.pressingKeys.clear());
     }
 
     /**
