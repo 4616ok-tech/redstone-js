@@ -240,6 +240,17 @@
     "perHurt": 2,
     "resonanceMin": 30
   },
+  "combat": {
+    "elements": {
+      "physical": {"name": "물리", "color": "#ced4da", "digits": "white"},
+      "fire": {"name": "불", "color": "#ff922b", "digits": "fire"},
+      "ice": {"name": "얼음", "color": "#748ffc", "digits": "ice"},
+      "lightning": {"name": "번개", "color": "#3bc9db", "digits": "lightning"},
+      "poison": {"name": "독", "color": "#da77f2", "digits": "poison"}
+    },
+    "resistCap": 75,
+    "resistFloor": -100
+  },
   "startGold": 20,
   "startItems": [
     ["hp_potion_s", 5],
@@ -266,7 +277,7 @@
       "wave": {"frames": ["missile_wave"], "anchor": [0.5, 0.5]},
       "resonance": {"frames": ["resonance"], "fps": 16, "anchor": [0.5, 0.89]}
     },
-    "digits": {"white": "digit_w", "yellow": "digit_y", "red": "digit_r", "green": "digit_g", "width": 10}
+    "digits": {"white": "digit_w", "yellow": "digit_y", "red": "digit_r", "green": "digit_g", "fire": "digit_f", "ice": "digit_i", "lightning": "digit_l", "poison": "digit_p", "crack": "digit_c", "width": 10}
   },
   "items": {
     "spritesheet": "items/items.json",
@@ -629,6 +640,7 @@
       "aggroRange": 140,
       "attackRange": 40,
       "attackCooldown": 1.2,
+      "resist": {"fire": -25},
       "exp": 5,
       "respawn": 8,
       "gold": [1, 4],
@@ -645,6 +657,7 @@
       "aggroRange": 160,
       "attackRange": 45,
       "attackCooldown": 1.6,
+      "resist": {"ice": 25, "lightning": -25},
       "exp": 12,
       "respawn": 12,
       "gold": [3, 8],
@@ -668,6 +681,7 @@
       "aggroRange": 220,
       "attackRange": 40,
       "attackCooldown": 1.0,
+      "resist": {"lightning": 25, "poison": -25},
       "exp": 8,
       "respawn": 10,
       "gold": [2, 6],
@@ -689,6 +703,7 @@
       "aggroRange": 130,
       "attackRange": 42,
       "attackCooldown": 1.5,
+      "resist": {"fire": -50, "poison": 50},
       "exp": 22,
       "respawn": 12,
       "gold": [6, 14],
@@ -710,6 +725,7 @@
       "aggroRange": 220,
       "attackRange": 45,
       "attackCooldown": 1.1,
+      "resist": {"fire": -25, "ice": 25},
       "exp": 35,
       "respawn": 14,
       "gold": [8, 18],
@@ -732,6 +748,7 @@
       "aggroRange": 260,
       "attackRange": 70,
       "attackCooldown": 2.0,
+      "resist": {"fire": 25, "ice": -25, "lightning": 25, "poison": 50},
       "exp": 600,
       "respawn": 90,
       "gold": [150, 250],

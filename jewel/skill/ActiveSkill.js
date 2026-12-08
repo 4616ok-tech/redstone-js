@@ -205,6 +205,7 @@ export default class ActiveSkill {
                     hitEffect: this.skill.hitEffect ?? "hit",
                     knockback: this.skill.knockback,
                     from: this.caster,
+                    skill: this.skill,
                 });
             }
             this.destroySprite();
@@ -335,6 +336,7 @@ export default class ActiveSkill {
                     hitEffect: skill.hitEffect ?? "hit",
                     knockback: i === hits - 1 ? skill.knockback : 0,
                     from: caster,
+                    skill,
                 });
             });
         }

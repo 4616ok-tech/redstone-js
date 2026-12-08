@@ -27,10 +27,11 @@ const HitTextZoom = [
  * @param {import("./Effects").default} effects
  * @param {{
  *   actor: { x: number, y: number }, dx?: number, dy?: number,
- *   effect?: string | null, damage?: number | null, color?: "white" | "red" | "green" | "yellow", big?: boolean,
- * }} options dx, dy: 대상 발 위치 기준 맞은 자리
+ *   effect?: string | null, damage?: number | null, color?: string, big?: boolean, small?: boolean,
+ * }} options dx, dy: 대상 발 위치 기준 맞은 자리. color: effects.digits 이름 (white, yellow, red, green, fire, ice, lightning, poison, crack).
+ *   big: 치명타·균열타 (×1.4), small: 지속 피해 (×0.8)
  */
-export const addHitEffect = (effects, { actor, dx = 0, dy = 0, effect = "hit", damage = null, color = "white", big = false }) => {
+export const addHitEffect = (effects, { actor, dx = 0, dy = 0, effect = "hit", damage = null, color = "white", big = false, small = false }) => {
     if (effect) effects.anim(effect, dx, dy, { follow: actor });
     if (damage == null) return;
 
@@ -47,7 +48,7 @@ export const addHitEffect = (effects, { actor, dx = 0, dy = 0, effect = "hit", d
     let hitInfoTime = HIT_INFO_TIME;
     const place = () => {
         const time = Math.max(0, Math.min(HIT_INFO_TIME, Math.round(hitInfoTime)));
-        const zoom = HitTextZoom[time] * (big ? 1.4 : 1); // 치명타는 크게
+        const zoom = HitTextZoom[time] * (big ? 1.4 : small ? 0.8 : 1); // 치명타는 크게, 지속 피해는 작게
         const width = digitWidth * zoom / 100;
         let x = actor.x + dx - str.length * width / 2;
         const y = actor.y + dy - (40 + (HIT_INFO_TIME - hitInfoTime));
@@ -59,6 +60,8 @@ export const addHitEffect = (effects, { actor, dx = 0, dy = 0, effect = "hit", d
         container.alpha = Math.min(1, hitInfoTime / 32);
     };
     place();
+    // 테스트·디버그용 이름: "dmg:<색>[:big][:dot]"
+    container.name = `dmg:${color}${big ? ":big" : ""}${small ? ":dot" : ""}`;
 
     effects.add({
         display: container,

@@ -1285,7 +1285,10 @@ const drawResonance = (t) => {
     return c;
 };
 
-/** 데미지 숫자: 5x7 점 글꼴을 2배로 (하양: 몬스터가 받은 데미지, 노랑: 치명타, 빨강: 주인공이 받은 데미지, 초록: 회복) */
+/**
+ * 데미지 숫자: 5x7 점 글꼴을 2배로 (하양: 몬스터가 받은 데미지, 노랑: 치명타, 빨강: 주인공이 받은 데미지, 초록: 회복,
+ * 주황: 불, 남색: 얼음, 청록: 번개, 보라: 독, 흰 테두리 진홍: 균열타)
+ */
 const DIGIT_FONT = [
     ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
     ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
@@ -1298,14 +1301,20 @@ const DIGIT_FONT = [
     ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
     ["01110", "10001", "10001", "01111", "00001", "00010", "01100"],
 ];
-const DIGIT_COLORS = { w: ["#ffffff", "#d0d4dc"], r: ["#ff8a8a", "#e63946"], g: ["#b7f7c4", "#3fbf5f"], y: ["#fff3b0", "#f59f00"] };
-const drawDigit = (n, [top, bottom]) => {
+/** 숫자 색: [위 3줄, 아래 4줄, 테두리(없으면 FX_OUT)]. 새 색은 뒤에 더함 (기존 프레임 위치가 바뀌지 않게) */
+const DIGIT_COLORS = {
+    w: ["#ffffff", "#d0d4dc"], r: ["#ff8a8a", "#e63946"], g: ["#b7f7c4", "#3fbf5f"], y: ["#fff3b0", "#f59f00"],
+    f: ["#ffb27a", "#f76707"], i: ["#91a7ff", "#4263eb"], l: ["#c5f6fa", "#3bc9db"], p: ["#eebefa", "#be4bdb"],
+    c: ["#fccfcf", "#aa0909", "#ffffff"],
+};
+const drawDigit = (n, [top, bottom, outline]) => {
     const c = new Canvas(12, 16);
+    const edge = outline ? hex(outline) : FX_OUT;
     const on = (x, y) => DIGIT_FONT[n][y]?.[x] === "1";
     for (let y = 0; y < 7; y++)
         for (let x = 0; x < 5; x++) {
             if (!on(x, y)) continue;
-            c.rect(x * 2, y * 2, 4, 4, FX_OUT);
+            c.rect(x * 2, y * 2, 4, 4, edge);
         }
     for (let y = 0; y < 7; y++)
         for (let x = 0; x < 5; x++) {

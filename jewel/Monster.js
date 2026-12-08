@@ -1,14 +1,20 @@
 import * as PIXI from "pixi.js";
 
+import ResourceManager from "./ResourceManager";
+
 /**
  * @typedef {{
  *   name?: string, spritesheet: string, anchor?: [number, number],
  *   hp?: number, attack?: number, speed?: number,
  *   aggressive?: boolean, flying?: boolean,
  *   aggroRange?: number, attackRange?: number, attackCooldown?: number,
+ *   resist?: Record<string, number>,
  *   exp?: number, respawn?: number,
- * }} MonsterDef manifest.json 의 monsters 항목
+ * }} MonsterDef manifest.json 의 monsters 항목. resist: 원소 → 저항 % (음수는 약점)
  */
+
+/** manifest.json 의 combat (원소, 저항 한계) */
+const combatConfig = () => ResourceManager.manifest?.combat || {};
 
 /** 처음 자리(집)에서 이만큼 안에서 돌아다님 */
 const WANDER_RADIUS = 120;
@@ -112,6 +118,13 @@ export default class Monster {
 
     get corpseTime() {
         return this.sheet.animations.die?.length ? CORPSE_TIME : 0;
+    }
+
+    /** 원소 저항 % (manifest combat.resistFloor ~ resistCap 으로 자름, 없으면 0) */
+    resist(element) {
+        const c = combatConfig();
+        const value = this.def.resist?.[element] ?? 0;
+        return Math.max(c.resistFloor ?? -100, Math.min(c.resistCap ?? 75, value));
     }
 
     contains(px, py, padding = 6) {

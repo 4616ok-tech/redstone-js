@@ -55,7 +55,7 @@ export default class Effects {
         return { def, textures: this.sheet.animations[pick] };
     }
 
-    /** 숫자 한 글자 텍스처 (color: white | red | green) */
+    /** 숫자 한 글자 텍스처 (color: effects.digits 의 이름. white, yellow, red, green, fire, ice, lightning, poison, crack) */
     digitTexture(color, n) {
         const prefix = this.digits?.[color];
         return prefix ? this.sheet?.textures[`${prefix}${n}`] : null;

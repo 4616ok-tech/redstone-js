@@ -22,7 +22,8 @@ const DEFENSE_K = 40;
  *   missile?: string, speed?: number, effect?: string, hitEffect?: string, castingTime?: number, shake?: number,
  *   strikes?: number, strikeRadius?: number, duration?: number, period?: number, heal?: number,
  *   cp?: number, cooldown?: number, color?: string, sound?: string,
- * }} SkillDef manifest.json 의 skills 항목 (직업의 basicAttack 도 같은 형식)
+ *   element?: string,
+ * }} SkillDef manifest.json 의 skills 항목 (직업의 basicAttack 도 같은 형식). element: 피해 원소 (없으면 물리)
  */
 
 /**
@@ -80,6 +81,23 @@ export default class Combat {
     /** CP 설정 (manifest.json 의 cp) */
     get cpConfig() {
         return ResourceManager.manifest?.cp || {};
+    }
+
+    /** 전투 설정 (manifest.json 의 combat: 원소, 저항 한계). 같은 객체를 돌려줌 */
+    get combatConfig() {
+        return ResourceManager.manifest?.combat || {};
+    }
+
+    /** 스킬의 피해 원소. 없거나 모르는 이름이면 물리 */
+    elementOf(skill) {
+        const element = skill?.element;
+        return element && this.combatConfig.elements?.[element] ? element : "physical";
+    }
+
+    /** 데미지 숫자 색 (effects.digits 이름): 물리는 하양(치명타 노랑), 원소는 원소 색 */
+    digitColor(element, crit) {
+        if (element === "physical") return crit ? "yellow" : "white";
+        return this.combatConfig.elements?.[element]?.digits || (crit ? "yellow" : "white");
     }
 
     setTarget(monster) {
@@ -247,17 +265,21 @@ export default class Combat {
 
     /**
      * 몬스터 한 마리를 때림 (원작 코드의 actor.strike → target.hit)
+     * 받는 피해 = max(1, round(피해 × (1 − 원소 저항/100)))
      * @param {import("./Monster").default} monster
      * @param {{ amount: number, crit?: boolean } | number} hit rollDamage() 결과
+     * @param {{ hitEffect?: string, knockback?: number, from?: { x: number, y: number } | null, skill?: SkillDef | null }} [options]
      */
-    strike(monster, hit, { hitEffect = "hit", knockback = 0, from = null } = {}) {
+    strike(monster, hit, { hitEffect = "hit", knockback = 0, from = null, skill = null } = {}) {
         if (!monster.alive) return;
-        const { amount, crit, charge = 0 } = typeof hit === "number" ? { amount: hit, crit: false } : hit;
+        const { amount: raw, crit, charge = 0 } = typeof hit === "number" ? { amount: hit, crit: false } : hit;
         if (charge) this.hero.gainCp((this.cpConfig.perHit ?? 3) * charge);
+        const element = this.elementOf(skill);
+        const amount = Math.max(1, Math.round(raw * (1 - monster.resist(element) / 100)));
         const origin = from || this.hero;
         const killed = monster.hit(amount, origin.x, origin.y, knockback);
         const { dx, dy } = this.hitPoint(monster, monster.width, monster.height * monster.anchorY);
-        addHitEffect(this.effects, { actor: monster, dx, dy, effect: hitEffect, damage: amount, color: crit ? "yellow" : "white", big: crit });
+        addHitEffect(this.effects, { actor: monster, dx, dy, effect: hitEffect, damage: amount, color: this.digitColor(element, crit), big: crit });
         this.game.sound?.play(crit ? "crit" : "hit");
         if (killed) this.onMonsterKilled(monster);
     }
