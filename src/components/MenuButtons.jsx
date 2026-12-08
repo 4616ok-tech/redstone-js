@@ -9,6 +9,7 @@ export const MENU = [
     { name: "character", label: "캐릭터", key: "C", badge: () => Game.hero?.attributePointsFree },
     { name: "skills", label: "스킬", key: "K", badge: () => Game.hero?.skillPointsFree },
     { name: "bag", label: "가방", key: "I" },
+    { name: "settings", label: "설정", key: "O" },
 ];
 
 export default function MenuButtons() {

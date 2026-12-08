@@ -9,6 +9,7 @@ import JobPanel from './JobPanel';
 import MenuButtons from './MenuButtons';
 import NpcWindow from './NpcWindow';
 import QuestTracker from './QuestTracker';
+import SettingsWindow from './SettingsWindow';
 import ShopWindow from './ShopWindow';
 import StorageWindow from './StorageWindow';
 import SkillWindow from './SkillWindow';
@@ -25,6 +26,7 @@ export const App = () => (
         <NpcWindow />
         <ShopWindow />
         <StorageWindow />
+        <SettingsWindow />
         <BagWindow />
         <CharacterWindow />
         <SkillWindow />

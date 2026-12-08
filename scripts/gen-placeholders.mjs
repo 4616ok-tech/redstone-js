@@ -11,6 +11,7 @@
  */
 import { Canvas, OUT, PUBLIC_DIR, frameEntry, hex, line, makeRng, packSheet, shade, sheetJson, toJson, write } from "./gen/core.mjs";
 import { drawGolem, drawMushroom, drawWolf } from "./gen/creatures.mjs";
+import { MUSIC, checkMusic, makeSounds } from "./gen/sound.mjs";
 import { makeItemSheet } from "./gen/items.mjs";
 import { makeForestMap, makeTownMap } from "./gen/maps.mjs";
 import { WORLD_OBJECTS, makePortalSheet } from "./gen/world.mjs";
@@ -1214,6 +1215,10 @@ const main = () => {
     const mapEnv = { T, tileW: TILE_W, tileH: TILE_H, tileset: tilesetJson() };
     write("maps/town.tmj", JSON.stringify(makeTownMap(mapEnv)) + "\n");
     write("maps/forest.tmj", JSON.stringify(makeForestMap(mapEnv)) + "\n");
+
+    for (const [name, wav] of Object.entries(makeSounds())) write(`sounds/${name}.wav`, wav);
+    checkMusic();
+    for (const [key, song] of Object.entries(MUSIC)) write(`music/${key}.json`, toJson(song));
 
     write("favicon.png", makeFavicon().png(), PUBLIC_DIR);
     console.log("완료.");

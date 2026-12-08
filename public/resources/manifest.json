@@ -761,5 +761,29 @@
       "goal": {"type": "kill", "target": "golem", "count": 1},
       "reward": {"exp": 1000, "gold": 500, "items": [{"group": "gear_3", "grade": "rare"}]}
     }
+  },
+  "sounds": {
+    "click": {"src": "sounds/click.wav", "volume": 0.35},
+    "swing": {"src": "sounds/swing.wav", "volume": 0.35, "jitter": 0.08},
+    "cast": {"src": "sounds/cast.wav", "volume": 0.45},
+    "hit": {"src": "sounds/hit.wav", "volume": 0.5, "jitter": 0.1},
+    "crit": {"src": "sounds/crit.wav", "volume": 0.6, "jitter": 0.06},
+    "hurt": {"src": "sounds/hurt.wav", "volume": 0.5, "jitter": 0.08},
+    "monsterDie": {"src": "sounds/monsterDie.wav", "volume": 0.45, "jitter": 0.1},
+    "heroDie": {"src": "sounds/heroDie.wav", "volume": 0.7},
+    "coin": {"src": "sounds/coin.wav", "volume": 0.45, "jitter": 0.03},
+    "pickup": {"src": "sounds/pickup.wav", "volume": 0.4, "jitter": 0.05},
+    "potion": {"src": "sounds/potion.wav", "volume": 0.5},
+    "equip": {"src": "sounds/equip.wav", "volume": 0.5},
+    "levelup": {"src": "sounds/levelup.wav", "volume": 0.7},
+    "quest": {"src": "sounds/quest.wav", "volume": 0.6},
+    "questDone": {"src": "sounds/questDone.wav", "volume": 0.7},
+    "portal": {"src": "sounds/portal.wav", "volume": 0.55},
+    "transform": {"src": "sounds/transform.wav", "volume": 0.6}
+  },
+  "music": {
+    "town": "music/town.json",
+    "meadow": "music/meadow.json",
+    "forest": "music/forest.json"
   }
 }

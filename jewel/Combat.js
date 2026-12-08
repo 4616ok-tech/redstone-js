@@ -182,6 +182,7 @@ export default class Combat {
             hero.basicTimer = (basic.cooldown ?? 0.8) / hero.attackSpeedRate;
             hero.startAttack(target.x, target.y);
             this.skillManager.cast(basic, hero, target);
+            this.game.sound?.play(basic.sound || "swing");
         }
         return false;
     }
@@ -200,6 +201,7 @@ export default class Combat {
         const face = target || { x: hero.x, y: hero.y + 1 };
         hero.startAttack(face.x, face.y);
         this.skillManager.cast(skill, hero, target);
+        this.game.sound?.play(skill.sound || "cast");
     }
 
     /**

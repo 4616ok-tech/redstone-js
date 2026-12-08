@@ -12,6 +12,7 @@ import Items from "./Items";
 import Monsters from "./Monsters";
 import Npcs, { TALK_RANGE } from "./Npcs";
 import Quests from "./Quests";
+import Sound from "./Sound";
 import ResourceManager from "./ResourceManager";
 import SkillManager from "./skill/SkillManager";
 
@@ -26,6 +27,8 @@ const HOTKEYS = {
     KeyI: (game) => game.toggleWindow("bag"),
     KeyC: (game) => game.toggleWindow("character"),
     KeyK: (game) => game.toggleWindow("skills"),
+    KeyO: (game) => game.toggleWindow("settings"),
+    KeyM: (game) => game.message(game.sound.toggleMute() ? "소리 끔 (M)" : "소리 켬 (M)"),
     Escape: (game) => game.toggleWindow("all", "close"),
 };
 
@@ -60,6 +63,7 @@ class Game {
     /** @type {Monsters} */
     monsters = null;
     effects = new Effects();
+    sound = new Sound();
     combat = new Combat(this);
     skillManager = new SkillManager(this);
     groundItems = new GroundItems(this);
@@ -110,6 +114,7 @@ class Game {
             updateDisplayLog("loading-status", "리소스 목록을 불러오는 중…");
             const manifest = await ResourceManager.loadManifest();
             if (manifest.title) document.title = manifest.title;
+            this.sound.init(manifest);
 
             updateDisplayLog("loading-status", "이펙트를 불러오는 중…");
             await this.effects.load(manifest.effects);
@@ -434,6 +439,7 @@ class Game {
 
     onHeroDied() {
         this.combat.cancel();
+        this.sound.play("heroDie");
         if (this.hero.resonating) this.setHeroForm("base");
         this.monsters.calmAll();
         const delay = ResourceManager.manifest.respawnDelay ?? 2.5;
