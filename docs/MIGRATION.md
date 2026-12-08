@@ -36,9 +36,9 @@
 | 주인공 | `Heros/Rogue01.sad`, `Archer01.sad`, `Wizard01.sad` | `engine/WrappedAnim.js` (`loadAnimation`) | `characters/<직업>.png` + `.json` | ✅ 교체 (새 직업 6종: 견습기사·모험가·전사·궁수·세공사·종술사) |
 | 기본 직업·직업 변경 | `defaultJob.dat`, 직업 변경 메뉴 | `game/Hero.js`, `src/components/SystemPanel.jsx` | `manifest.json`의 `jobs`·`defaultJob`, 직업 변경 패널(`src/components/JobPanel.jsx`) | ✅ 교체 |
 | 길드 아이콘 | `custom/rs_guild_icon.png` | `game/Player.js` | — | 사용 안 함 |
-| 몬스터 | `monsters/*.sad`, `job2.dat` | `game/models/MonsterSource.js`, `game/actor/*` | `monsters/<몬스터>.png` + `.json`, `manifest.json`의 `monsters`, 맵의 점 오브젝트로 출현 위치 지정 (`jewel/Monster.js`, `jewel/Monsters.js`) | ✅ 교체 (새 몬스터 3종: 초록 젤리·돌껍질 게·보석 박쥐) |
+| 몬스터 | `monsters/*.sad`, `job2.dat` | `game/models/MonsterSource.js`, `game/actor/*` | `monsters/<몬스터>.png` + `.json`, `manifest.json`의 `monsters`, 맵의 점 오브젝트로 출현 위치 지정 (`jewel/Monster.js`, `jewel/Monsters.js`) | ✅ 교체 (새 몬스터 6종: 초록 젤리·돌껍질 게·보석 박쥐·가시 버섯·이끼 늑대·수정 골렘) |
 | NPC | `NPC/*.sad` | `game/actor/*` | — | ⬜ 아직 없음 |
-| 스킬 | `skill2_decrypted.dat` | `game/models/Skill2.js`, `game/skill/*` | `manifest.json`의 `skills` + 직업의 `basicAttack`·`skills` (`jewel/skill/`, `jewel/Combat.js`) | ✅ 교체 (새 스킬 29종, 실행 방식은 원작 코드를 옮김) |
+| 스킬 | `skill2_decrypted.dat` | `game/models/Skill2.js`, `game/skill/*` | `manifest.json`의 `skills` + 직업의 `basicAttack`·`skills` (`jewel/skill/`, `jewel/Combat.js`) | ✅ 교체 (새 스킬 35종, 실행 방식은 원작 코드를 옮김) |
 | 이펙트 | `effect_data.dat`, `Effects/*.sad` | `game/EffectDataManager.js`, `game/ImageData.js` | `effects/effects.png` + `.json`, `manifest.json`의 `effects` (`jewel/Effects.js`) | ✅ 교체 (임시 그림) |
 | 데미지 숫자 | `Interface/hitText.sd` | `game/RS_HitEffect.js`, `game/HitEffectManager.js` | `effects.png`의 숫자 그림 (`jewel/HitEffect.js`) | ✅ 교체 |
 | 주인공 공격 동작 | `Heros/*.sad`의 공격 동작 | `game/actor/Actor.js` (`isTriggerFrame`) | `characters/<직업>.png`의 `attack_<방향>` | ✅ 교체 |

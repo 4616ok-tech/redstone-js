@@ -65,7 +65,7 @@ public/
       "animationSpeed": 0.15,
       "stats": { "hp": 120, "cp": 100, "attack": 12 },
       "basicAttack": { "type": "continuous", "shots": 3, "missile": "dagger", "speed": 900, "power": 0.45, "range": 300, "cooldown": 0.8 },
-      "skills": ["fan_throw", "shockwave", "first_aid"],
+      "skills": ["fan_throw", "shockwave", "first_aid", "quick_toss"],
       "attackFps": 12,
       "triggerFrame": 1
     }
@@ -389,7 +389,7 @@ TexturePacker나 Aseprite로 내보내면 `frames`와 `meta`는 자동으로 만
 | `lightning` | 번개 | 하늘색 |
 | `poison` | 독 | 보라 |
 
-원소 치명타는 같은 색으로 크게(×1.4) 나옵니다. 균열타는 흰 테두리의 진홍 숫자입니다.
+원소 치명타는 같은 색으로 크게(×1.4) 나옵니다. 균열타는 흰 테두리의 빨강·진홍 숫자(위 `#ff4d4d`, 아래 `#9c0a0a`)입니다.
 
 **피해 계산** (순서대로)
 1. 피해 = 공격력 × `power` × 0.85~1.15, 치명타면 ×1.5
@@ -423,7 +423,7 @@ TexturePacker나 Aseprite로 내보내면 `frames`와 `meta`는 자동으로 만
 **균열타** (`combat.crack`)
 - 직접 타격(기본 공격·스킬)마다 주인공의 균열타 확률(`chance` 2%, 상한 `maxChance` 20%)로 터집니다. 지속 피해에는 없습니다.
 - 더하는 피해 = 맞기 전 현재 HP × `rate`(15)%. 우두머리는 최대 HP × `bossCap`(3)%가 상한.
-- 숫자는 균열타 색으로 크게, 위에 "균열!" 글자(`color`). 캐릭터 창·가방 창 능력치에 "균열타 2%"가 나옵니다.
+- 숫자는 균열타 색으로 크게, 위에 "균열!" 글자(`color` `#ff4d4d`, 1초). 캐릭터 창·가방 창 능력치에 "균열타 2%"가 나옵니다.
 
 **히트스톱과 흰 번쩍임** (`combat.hitStop`, `combat.hitFlash`)
 - 주인공 공격이 치명타면 `crit`(0.05)초, 균열타면 `crack`(0.08)초 게임 시간을 멈춥니다. `hit`을 0보다 크게 두면 보통 타격도 멈춥니다(기본 0).

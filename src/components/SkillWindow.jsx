@@ -104,7 +104,7 @@ const SkillContent = () => {
     const data = usePoll(read);
     if (!data) return null;
     return (
-        <Window name="skills" title={`스킬 (K) — ${data.job}`} style={{ left: 296, top: 56, width: 340 }}>
+        <Window name="skills" title={`스킬 (K) — ${data.job}`} style={{ left: 296, top: 84, width: 340, maxHeight: "calc(100vh - 110px)", overflowY: "auto" }}>
             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
                 <span style={{ color: "#868e96", fontSize: 11 }}>레벨마다 위력 +10%, CP +5% · 끌어서 단축 칸에</span>
                 <span id="skill-free" style={{ color: data.free ? "#ffd166" : "#868e96" }}>남은 포인트 {data.free}</span>
@@ -122,6 +122,7 @@ const SkillContent = () => {
                         <div>
                             <b>{row.name}</b> <span style={{ color: "#4cc9f0" }}>Lv.{row.level}</span>
                             <span style={{ marginLeft: 6, fontSize: 10, color: "#868e96" }}>{row.forms.join(" · ")}</span>
+                            <span style={{ float: "right", fontSize: 10, color: "#868e96", fontWeight: "normal" }}>CP {row.cp} · 재사용 {row.cooldown}초</span>
                         </div>
                         <div style={{ fontSize: 11, color: "#ced4da" }}>{row.desc}</div>
                         {row.effect && (
@@ -130,7 +131,6 @@ const SkillContent = () => {
                                 {row.effect.text && ` · ${row.effect.text}`}
                             </div>
                         )}
-                        <div style={{ fontSize: 10, color: "#868e96" }}>CP {row.cp} · 재사용 {row.cooldown}초</div>
                     </div>
                     <button
                         data-raise={row.key}

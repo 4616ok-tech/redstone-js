@@ -260,7 +260,7 @@
       "attack_down": {"name": "공격 약화", "family": "weaken", "color": "#ff6b6b", "tint": "#adadad", "maxPower": 50, "clearedBy": ["attack", "attackRate"]},
       "slow": {"name": "둔화", "family": "weaken", "color": "#748ffc", "tint": "#8fa8ff", "maxPower": 60, "clearedBy": ["speed", "attackSpeed"]}
     },
-    "crack": {"chance": 2, "maxChance": 20, "rate": 15, "bossCap": 3, "color": "#fccfcf"},
+    "crack": {"chance": 2, "maxChance": 20, "rate": 15, "bossCap": 3, "color": "#ff4d4d"},
     "hitStop": {"hit": 0, "crit": 0.05, "crack": 0.08, "gap": 0.12},
     "hitFlash": 0.08
   },

@@ -337,7 +337,7 @@ export default class Combat {
         const { dx, dy } = this.hitPoint(monster, monster.width, monster.height * monster.anchorY);
         const color = crack ? "crack" : this.digitColor(element, crit);
         addHitEffect(this.effects, { actor: monster, dx, dy, effect: hitEffect, damage: amount, color, big: crit || crack });
-        if (crack) this.effects.text(monster.x + dx, monster.y + dy - 60, "균열!", cfg.crack?.color ?? "#fccfcf", { size: 13, life: 0.7, rise: 30 });
+        if (crack) this.effects.text(monster.x + dx, monster.y + dy - 60, "균열!", cfg.crack?.color ?? "#ff4d4d", { size: 15, life: 1.0, rise: 30 });
         this.game.sound?.play(crit || crack ? "crit" : "hit");
         if (hitStop) {
             const h = cfg.hitStop || {};

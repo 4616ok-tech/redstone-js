@@ -1305,7 +1305,7 @@ const DIGIT_FONT = [
 const DIGIT_COLORS = {
     w: ["#ffffff", "#d0d4dc"], r: ["#ff8a8a", "#e63946"], g: ["#b7f7c4", "#3fbf5f"], y: ["#fff3b0", "#f59f00"],
     f: ["#ffb27a", "#f76707"], i: ["#91a7ff", "#4263eb"], l: ["#c5f6fa", "#3bc9db"], p: ["#eebefa", "#be4bdb"],
-    c: ["#fccfcf", "#aa0909", "#ffffff"],
+    c: ["#ff4d4d", "#9c0a0a", "#ffffff"],
 };
 const drawDigit = (n, [top, bottom, outline]) => {
     const c = new Canvas(12, 16);
