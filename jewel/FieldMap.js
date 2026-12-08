@@ -44,7 +44,7 @@ export default class FieldMap {
         const data = parseTiledMap(await ResourceManager.loadJSON(url), url);
         const map = new FieldMap(key, data);
         await map.buildTiles();
-        await map.buildObjects(manifest.objects || {});
+        await map.buildObjects(manifest.objects || {}, manifest.monsters || {});
         return map;
     }
 
@@ -149,13 +149,15 @@ export default class FieldMap {
 
     /**
      * @param {Record<string, { image: string, anchor?: [number, number], blocking?: boolean, blockCells?: [number, number][] }>} defs
+     * @param {Record<string, unknown>} [monsters] 몬스터 출현 위치는 Monsters 가 처리하므로 건너뜀
      */
-    async buildObjects(defs) {
+    async buildObjects(defs, monsters = {}) {
         const d = this.data;
         const textures = new Map();
         const warned = new Set();
 
         for (const obj of d.objects) {
+            if (monsters[obj.kind]) continue;
             const def = defs[obj.kind];
             if (!def) {
                 if (!warned.has(obj.kind)) console.warn(`[FieldMap] manifest.json 의 objects 에 "${obj.kind}" 가 없어 건너뜁니다.`);

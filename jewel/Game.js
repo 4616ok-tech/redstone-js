@@ -2,8 +2,11 @@ import * as PIXI from "pixi.js";
 
 import Camera from "../game/Camera";
 import { updateDisplayLog } from "../utils/DisplayLogUpdater";
+import Combat, { SKILL_KEYS, SKILL_KEY_LABELS } from "./Combat";
+import Effects from "./Effects";
 import FieldMap from "./FieldMap";
 import Hero from "./Hero";
+import Monsters from "./Monsters";
 import ResourceManager from "./ResourceManager";
 
 /** 엔진 원작자 표기 (화면 오른쪽 아래 LostMyCode) */
@@ -24,6 +27,10 @@ class Game {
     hero = null;
     /** @type {Record<string, import("./Hero").Job>} */
     jobs = {};
+    /** @type {Monsters} */
+    monsters = null;
+    effects = new Effects();
+    combat = new Combat(this);
 
     async init() {
         this.canvas = document.getElementById("canvas");
@@ -38,8 +45,17 @@ class Game {
         this.root = new PIXI.Container();
         this.world = new PIXI.Container();
         this.root.addChild(this.world);
+        /** 공격 대상 표시 (바닥에 깔리는 고리) */
+        this.targetMarker = new PIXI.Graphics();
+        this.targetMarker.lineStyle(2, 0xef476f, 0.9);
+        this.targetMarker.drawEllipse(0, 0, 22, 9);
+        this.targetMarker.visible = false;
 
         window.addEventListener("resize", this.handleResize);
+        this.canvas.addEventListener("mousedown", this.handleCanvasMouseDown);
+        this.canvas.addEventListener("mousemove", this.handleCanvasMouseMove);
+        window.addEventListener("mouseup", this.handleMouseUp);
+        window.addEventListener("keydown", this.handleKeyDown);
         document.querySelector(".water-mark")?.addEventListener("click", () => {
             location.href = ENGINE_REPOSITORY_URL;
         });
@@ -49,12 +65,18 @@ class Game {
             const manifest = await ResourceManager.loadManifest();
             if (manifest.title) document.title = manifest.title;
 
+            updateDisplayLog("loading-status", "몬스터를 불러오는 중…");
+            this.monsters = new Monsters(await Monsters.loadTypes(manifest.monsters));
+
             updateDisplayLog("loading-status", "맵을 불러오는 중…");
             await this.enterMap(manifest.startMap);
 
             updateDisplayLog("loading-status", "직업을 불러오는 중…");
             await this.loadJobs(manifest);
-            this.hero = new Hero(this.jobs[this.pickStartJob(manifest)]);
+            this.hero = new Hero(this.jobs[this.pickStartJob(manifest)], {
+                growth: manifest.growth,
+                regen: manifest.regen,
+            });
             const spawn = this.map.spawnPoint;
             this.hero.setPosition(spawn.x, spawn.y);
             this.map.entityLayer.addChild(this.hero.sprite);
@@ -126,6 +148,95 @@ class Game {
         updateDisplayLog("job", `직업: ${job.def.name || job.key}`);
     }
 
+    /** 화면 가운데 안내 문구 (src/components/Hud.jsx 가 표시) */
+    message(text) {
+        window.dispatchEvent(new CustomEvent("jewel:message", { detail: text }));
+    }
+
+    onHeroDied() {
+        this.combat.cancel();
+        this.monsters.calmAll();
+        const delay = ResourceManager.manifest.respawnDelay ?? 2.5;
+        this.message("쓰러졌습니다. 잠시 후 출발 지점에서 다시 일어납니다.");
+        this.effects.after(delay, () => {
+            const spawn = this.map.spawnPoint;
+            this.hero.revive(spawn.x, spawn.y);
+            this.message("다시 일어났습니다.");
+        });
+    }
+
+    /** 화면 HUD 에 표시할 상태 */
+    getHud() {
+        const hero = this.hero;
+        if (!this.ready || !hero) return null;
+        const target = hero.target?.alive ? hero.target : null;
+        return {
+            level: hero.level,
+            exp: hero.exp,
+            expToNext: hero.expToNext,
+            hp: Math.ceil(hero.hp),
+            maxHp: hero.maxHp,
+            mp: Math.floor(hero.mp),
+            maxMp: hero.maxMp,
+            alive: hero.alive,
+            slots: SKILL_KEY_LABELS.map((label, index) => {
+                const entry = this.combat.skillAt(index);
+                if (!entry) return { label, index };
+                const { key, skill } = entry;
+                return {
+                    label,
+                    index,
+                    key,
+                    name: skill.name || key,
+                    color: skill.color,
+                    mp: skill.mp || 0,
+                    cooldown: skill.cooldown || 0,
+                    remaining: hero.cooldowns[key] || 0,
+                    enoughMp: hero.mp >= (skill.mp || 0),
+                };
+            }),
+            target: target && { name: target.name, hp: Math.max(0, Math.ceil(target.hp)), maxHp: target.maxHp },
+        };
+    }
+
+    /** 화면 좌표 → 맵(월드) 좌표 */
+    screenToWorld(clientX, clientY) {
+        return { x: clientX - this.world.x, y: clientY - this.world.y };
+    }
+
+    handleCanvasMouseDown = (e) => {
+        if (!this.ready || e.button !== 0) return;
+        const { x, y } = this.screenToWorld(e.clientX, e.clientY);
+        const monster = this.monsters.at(x, y);
+        if (monster) {
+            this.combat.attackTarget(monster);
+            this.hero.suppressMouseMove = true;
+        } else {
+            this.combat.cancel();
+            this.hero.suppressMouseMove = false;
+        }
+    }
+
+    handleCanvasMouseMove = (e) => {
+        if (!this.ready) return;
+        const { x, y } = this.screenToWorld(e.clientX, e.clientY);
+        this.canvas.style.cursor = this.monsters.at(x, y) ? "pointer" : "";
+    }
+
+    handleMouseUp = () => {
+        if (this.hero) this.hero.suppressMouseMove = false;
+    }
+
+    handleKeyDown = (e) => {
+        if (!this.ready || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+        const el = e.target;
+        if (el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+        const index = SKILL_KEYS.indexOf(e.code);
+        if (index < 0) return;
+        e.preventDefault();
+        this.combat.useSkillSlot(index);
+    }
+
     /** @param {string} key manifest.json 의 maps 이름 */
     async enterMap(key) {
         const map = await FieldMap.load(key);
@@ -134,7 +245,9 @@ class Game {
             this.map.destroy();
         }
         this.map = map;
-        this.world.addChild(map.groundLayer, map.entityLayer);
+        this.effects.clear();
+        this.world.addChild(map.groundLayer, this.targetMarker, map.entityLayer, this.effects.layer);
+        this.monsters?.spawnFromMap(map);
         Camera.setMapSize(map.pixelWidth, map.pixelHeight);
         updateDisplayLog("map-name", map.title);
     }
@@ -142,9 +255,23 @@ class Game {
     tick = () => {
         const now = performance.now();
         const delta = Math.min(now - this.lastTime, 100);
+        const dt = delta / 1000;
         this.lastTime = now;
 
-        this.hero.update(delta, this.map);
+        const hero = this.hero;
+        const moved = hero.update(delta, this.map);
+        if (moved) hero.intent = null; // 직접 움직이면 자동 공격을 멈춤 (대상 선택은 유지)
+        const approaching = !moved && this.combat.update(dt);
+        if (!moved && !approaching) hero.idle();
+        hero.tickStatus(dt);
+
+        this.monsters.update(dt, {
+            map: this.map,
+            hero,
+            onAttack: (monster) => this.combat.monsterAttacksHero(monster),
+        });
+        this.effects.update(dt);
+        this.updateTargetMarker(now);
 
         Camera.x = this.hero.x;
         Camera.y = this.hero.y;
@@ -161,6 +288,16 @@ class Game {
             const row = Math.floor(this.hero.y / this.map.data.tileHeight);
             updateDisplayLog("player-pos", `위치: (${col}, ${row})`);
         }
+    }
+
+    updateTargetMarker(now) {
+        const target = this.hero.target;
+        const marker = this.targetMarker;
+        marker.visible = !!target?.alive;
+        if (!marker.visible) return;
+        marker.position.set(Math.round(target.x), Math.round(target.y));
+        const pulse = 1 + Math.sin(now / 150) * 0.08;
+        marker.scale.set(pulse * target.width / 44, pulse);
     }
 
     handleResize = () => {

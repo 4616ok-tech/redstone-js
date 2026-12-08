@@ -6,16 +6,19 @@ const style = {
     bottom: 10,
     padding: "6px 10px",
     color: "#fff",
+    fontFamily: "'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif",
     fontSize: 12,
     background: "rgba(0, 0, 0, 0.45)",
     borderRadius: 4,
+    lineHeight: 1.6,
     pointerEvents: "none",
 };
 
 export default function HelpOverlay() {
     return (
         <div style={style}>
-            이동: 방향키, 또는 마우스를 누른 채로 이동
+            <div>이동: 방향키, 또는 마우스를 누른 채로 이동</div>
+            <div>공격: 몬스터 클릭 / 스킬: Q W E (R A S D F 비어 있음)</div>
         </div>
     );
 }

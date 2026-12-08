@@ -4,7 +4,7 @@
  *
  * 실행:  node scripts/gen-placeholders.mjs
  *
- * public/resources/ 아래의 타일셋·맵·오브젝트·직업별 주인공 이미지와 public/favicon.png 를
+ * public/resources/ 아래의 타일셋·맵·오브젝트·직업별 주인공·몬스터 이미지와 public/favicon.png 를
  * 코드로 그려서 덮어씁니다. 외부 라이브러리 없이 Node.js 기본 모듈만 사용합니다.
  * 직접 만든 리소스로 교체한 파일이 있다면, 이 스크립트를 다시 실행하면 덮어써지니 주의하세요.
  * 자세한 교체 방법은 docs/RESOURCES.md 를 참고하세요.
@@ -526,6 +526,111 @@ const makeHeroSheet = (key) => {
     return { sheet, json };
 };
 
+// ---------------------------------------------------------------- 몬스터
+// 오른쪽을 보는 모습으로 그리고, 게임에서 왼쪽으로 갈 때는 좌우를 뒤집습니다.
+// 애니메이션: idle(가만히) 4장, move(이동) 4장
+const MONSTER_OUT = hex("#1e1a26");
+
+const drawJelly = (squash, hop) => {
+    const c = new Canvas(48, 40);
+    c.ellipse(24, 36, 14 - hop, 4, [0, 0, 0, 0.3]);
+    const cy = 26 - hop, rx = 15 * (1 + squash), ry = 11 * (1 - squash);
+    c.ellipse(24, cy, rx + 1, ry + 1, MONSTER_OUT);
+    c.ellipse(24, cy, rx, ry, hex("#7bd389", 0.95));
+    c.ellipse(24, cy + 3, rx * 0.55, ry * 0.45, hex("#4fb06a", 0.8));
+    c.ellipse(18, cy - 5, rx * 0.3, ry * 0.25, hex("#ffffff", 0.6));
+    c.rect(26, cy - 3, 2, 3, hex("#1b1b1b"));
+    c.rect(32, cy - 3, 2, 3, hex("#1b1b1b"));
+    c.rect(28, cy + 2, 4, 1, hex("#2d6a4f"));
+    return c;
+};
+
+const drawCrab = (legPhase, bob) => {
+    const c = new Canvas(56, 40);
+    const LEG = hex("#c8553d"), SHELL = hex("#8d7b68");
+    c.ellipse(28, 36, 20, 4.5, [0, 0, 0, 0.3]);
+    for (let i = 0; i < 3; i++) {
+        const lx = 16 + i * 9, lift = (i + legPhase) % 2 ? 2 : 0;
+        c.oRect(lx, 28 - bob, 2, 7 - lift, LEG, MONSTER_OUT);
+    }
+    c.oEllipse(28, 24 - bob, 17, 11, SHELL, MONSTER_OUT);
+    [[20, 20, 5, 4, 1.15], [31, 18, 6, 4, 0.85], [36, 26, 4, 3, 1.1], [22, 28, 4, 2.5, 0.8]]
+        .forEach(([x, y, rx, ry, k]) => c.ellipse(x, y - bob, rx, ry, shade(SHELL, k)));
+    c.oEllipse(46, 22 - bob, 6, 5, hex("#e07a5f"), MONSTER_OUT);
+    c.rect(48, 20 - bob, 4, 1, MONSTER_OUT);
+    c.oEllipse(42, 29 - bob, 4, 3, hex("#e07a5f"), MONSTER_OUT);
+    for (const ex of [36, 41]) {
+        c.rect(ex, 12 - bob, 1, 4, LEG);
+        c.oEllipse(ex + 0.5, 11 - bob, 2, 2, hex("#ffffff"), MONSTER_OUT);
+        c.rect(ex + 1, 11 - bob, 1, 1, hex("#1b1b1b"));
+    }
+    return c;
+};
+
+const drawBat = (flap) => {
+    const c = new Canvas(48, 48);
+    const BODY = hex("#6a4c93"), WING = hex("#4a3470");
+    const fy = [-1, 1, 3, 1][flap];
+    c.ellipse(24, 44, 10, 3, [0, 0, 0, 0.25]);
+    const tip = [-12, -3, 6, -3][flap];
+    c.oPoly([[20, 20 + fy], [4, 12 + fy + tip], [8, 24 + fy + tip / 2], [14, 22 + fy], [20, 27 + fy]], WING, MONSTER_OUT);
+    c.oPoly([[28, 20 + fy], [44, 12 + fy + tip], [40, 24 + fy + tip / 2], [34, 22 + fy], [28, 27 + fy]], WING, MONSTER_OUT);
+    c.oPoly([[19, 15 + fy], [21, 8 + fy], [23, 14 + fy]], BODY, MONSTER_OUT);
+    c.oPoly([[25, 14 + fy], [27, 8 + fy], [29, 15 + fy]], BODY, MONSTER_OUT);
+    c.oEllipse(24, 21 + fy, 8, 9, BODY, MONSTER_OUT);
+    c.oPoly([[24, 13 + fy], [26, 15 + fy], [24, 17 + fy], [22, 15 + fy]], hex("#4cc9f0"), MONSTER_OUT);
+    c.rect(26, 20 + fy, 2, 2, hex("#ffd166"));
+    c.rect(21, 20 + fy, 2, 2, hex("#ffd166"));
+    return c;
+};
+
+const MONSTER_SPRITES = {
+    jelly: {
+        w: 48, h: 40,
+        idle: [0, 0.05, 0.1, 0.05].map(s => () => drawJelly(s, 0)),
+        move: [[0.12, 0], [-0.05, 4], [-0.08, 6], [0.02, 3]].map(([s, hp]) => () => drawJelly(s, hp)),
+    },
+    crab: {
+        w: 56, h: 40,
+        idle: [0, 1, 0, 1].map(b => () => drawCrab(0, b)),
+        move: [0, 1, 0, 1].map((b, i) => () => drawCrab(i, b)),
+    },
+    bat: {
+        w: 48, h: 48,
+        idle: [0, 1, 2, 1].map(f => () => drawBat(f)),
+        move: [0, 1, 2, 1].map(f => () => drawBat(f)),
+    },
+};
+
+const makeMonsterSheet = (key) => {
+    const def = MONSTER_SPRITES[key];
+    const actions = ["idle", "move"];
+    const cols = Math.max(...actions.map(a => def[a].length));
+    const sheet = new Canvas(cols * def.w, actions.length * def.h);
+    const frames = {};
+    const animations = {};
+    actions.forEach((action, row) => {
+        animations[action] = def[action].map((draw, col) => {
+            sheet.blit(draw(), col * def.w, row * def.h);
+            const name = `${key}_${action}${col}`;
+            frames[name] = {
+                frame: { x: col * def.w, y: row * def.h, w: def.w, h: def.h },
+                rotated: false,
+                trimmed: false,
+                spriteSourceSize: { x: 0, y: 0, w: def.w, h: def.h },
+                sourceSize: { w: def.w, h: def.h },
+            };
+            return name;
+        });
+    });
+    const json = {
+        frames,
+        animations,
+        meta: { image: `${key}.png`, format: "RGBA8888", size: { w: sheet.w, h: sheet.h }, scale: "1" },
+    };
+    return { sheet, json };
+};
+
 // ---------------------------------------------------------------- 맵 (Tiled .tmj)
 const MAP_W = 64;
 const MAP_H = 96;
@@ -644,6 +749,23 @@ const makeMap = () => {
     scatter("rock", 45);
     scatter("bush", 80);
 
+    // 몬스터 출현 위치 (출발 지점에서 8칸 이상 떨어진 곳)
+    const farFromSpawn = (c, r) => Math.abs(c - plazaCol) > 8 || Math.abs(r - plazaRow) > 12;
+    const placeMonster = (type, count, where) => {
+        for (let i = 0, n = 0; i < count * 200 && n < count; i++) {
+            const c = Math.floor(rnd() * MAP_W), r = Math.floor(rnd() * MAP_H);
+            if (c < 3 || r < 4 || c >= MAP_W - 3 || r >= MAP_H - 4) continue;
+            if (used.has(idx(c, r)) || !farFromSpawn(c, r) || !where(c, r)) continue;
+            used.add(idx(c, r));
+            objects.push({ id: nextId++, name: "", type, x: c * TILE_W + TILE_W / 2, y: r * TILE_H + TILE_H / 2, point: true, width: 0, height: 0, rotation: 0, visible: true });
+            n++;
+        }
+    };
+    const nearPlaza = (c, r) => Math.abs(c - plazaCol) < 20 && Math.abs(r - plazaRow) < 24;
+    placeMonster("jelly", 14, (c, r) => isFree(c, r) && nearPlaza(c, r));
+    placeMonster("crab", 8, (c, r) => tags[idx(c, r)] === "sand");
+    placeMonster("bat", 10, (c, r) => isFree(c, r) && forestNoise(c, r) > 0.6);
+
     objects.push({ id: nextId++, name: "출발 지점", type: "spawn", x: spawn.x, y: spawn.y, point: true, width: 0, height: 0, rotation: 0, visible: true });
 
     return {
@@ -714,6 +836,12 @@ const main = () => {
         const hero = makeHeroSheet(key);
         write(`characters/${key}.png`, hero.sheet.png());
         write(`characters/${key}.json`, JSON.stringify(hero.json, null, 2) + "\n");
+    }
+
+    for (const key of Object.keys(MONSTER_SPRITES)) {
+        const monster = makeMonsterSheet(key);
+        write(`monsters/${key}.png`, monster.sheet.png());
+        write(`monsters/${key}.json`, JSON.stringify(monster.json, null, 2) + "\n");
     }
 
     write("maps/meadow.tmj", JSON.stringify(makeMap()) + "\n");

@@ -36,12 +36,13 @@
 | 주인공 | `Heros/Rogue01.sad`, `Archer01.sad`, `Wizard01.sad` | `engine/WrappedAnim.js` (`loadAnimation`) | `characters/<직업>.png` + `.json` | ✅ 교체 (새 직업 4종: 모험가·전사·궁수·세공사) |
 | 기본 직업·직업 변경 | `defaultJob.dat`, 직업 변경 메뉴 | `game/Hero.js`, `src/components/SystemPanel.jsx` | `manifest.json`의 `jobs`·`defaultJob`, 직업 변경 패널(`src/components/JobPanel.jsx`) | ✅ 교체 |
 | 길드 아이콘 | `custom/rs_guild_icon.png` | `game/Player.js` | — | 사용 안 함 |
-| 몬스터/NPC | `monsters/*.sad`, `NPC/*.sad`, `job2.dat` | `game/models/MonsterSource.js`, `game/actor/*` | — | ⬜ 미전환 (4단계) |
-| 스킬 | `skill2_decrypted.dat` | `game/models/Skill2.js`, `game/skill/*` | — | ⬜ 미전환 (4단계) |
-| 이펙트 | `effect_data.dat`, `Effects/*.sad` | `game/EffectDataManager.js`, `game/ImageData.js` | — | ⬜ 미전환 (4단계) |
+| 몬스터 | `monsters/*.sad`, `job2.dat` | `game/models/MonsterSource.js`, `game/actor/*` | `monsters/<몬스터>.png` + `.json`, `manifest.json`의 `monsters`, 맵의 점 오브젝트로 출현 위치 지정 (`jewel/Monster.js`, `jewel/Monsters.js`) | ✅ 교체 (새 몬스터 3종: 초록 젤리·돌껍질 게·보석 박쥐) |
+| NPC | `NPC/*.sad` | `game/actor/*` | — | ⬜ 아직 없음 |
+| 스킬 | `skill2_decrypted.dat` | `game/models/Skill2.js`, `game/skill/*` | `manifest.json`의 `skills` + 직업의 `skills` 목록 (`jewel/Combat.js`) | ✅ 교체 (새 스킬 9종) |
+| 이펙트 | `effect_data.dat`, `Effects/*.sad` | `game/EffectDataManager.js`, `game/ImageData.js` | 그림 파일 없이 코드로 그림 (`jewel/Effects.js`: 베기, 범위, 화살 비, 회복, 투사체, 떠오르는 숫자) | ✅ 교체 (임시) |
 | 포털 | `Interface/gateAnm.sad` | `game/GameMap.js` `renderPortals()` | — | ⬜ 미전환 (6단계) |
 | 미니맵 | `Scenario/Minimap/<맵>.tga` | `game/Minimap.js` | — | ⬜ 미전환 (6단계) |
-| 게임 UI | `Interface/interface.sd`, `shopIcon.sad`, `name_bar.sd`, `hitText.sd`, `etc_anm.sad`, `Misc/iconSkill.smi`, `Interface/game_v240203.zip` | `game/interface/CommonUI.js`, `GameBottomInterface.js` | React 화면 표시(`DisplayLog`, `HelpOverlay`) | 🔶 일부 |
+| 게임 UI | `Interface/interface.sd`, `shopIcon.sad`, `name_bar.sd`, `hitText.sd`, `etc_anm.sad`, `Misc/iconSkill.smi`, `Interface/game_v240203.zip` | `game/interface/CommonUI.js`, `GameBottomInterface.js` | React 화면 표시(`DisplayLog`, `HelpOverlay`, `JobPanel`, `Hud`: HP·MP·경험치, 스킬 칸, 공격 대상) | 🔶 일부 (스킬 아이콘 그림 없음) |
 | 로딩 화면 | `Interface/loading.sd`, `loading2.sd`, `loading_bg.sd` | `game/interface/LoadingScreen.js` | 왼쪽 위 글자로 진행 상황 표시 | 🔶 임시 |
 | 배경음악 | `bgm.dat`, `Bgm/<파일>` | `game/SoundManager.js`, `game/BgmPlayer.js` | — | ⬜ 미전환 (7단계) |
 | 효과음 | `Sound/*.wav`, `Sound/monster/<이름>.wav` | `game/SoundManager.js` | — | ⬜ 미전환 (7단계) |
@@ -68,6 +69,7 @@
 | `game/MainCanvas.js` | `jewel/Game.js` | PIXI 렌더러 + 티커 + 카메라 중심 이동 구조를 그대로 따름 |
 | `game/GameMap.js` | `jewel/FieldMap.js` | 10×10칸 묶음 + `cacheAsBitmap` + 화면 밖 묶음 생략, 세로 위치로 앞뒤 정렬 |
 | `game/Player.js` | `jewel/Hero.js` | 8방향 이름 규칙, 방향키/마우스 이동, 가로·세로 따로 충돌 검사 |
+| `game/actor/*`, `game/skill/*`, `game/HitEffectManager.js` | `jewel/Monster.js`, `jewel/Combat.js`, `jewel/Effects.js` | 구조만 참고해서 새로 작성 (몬스터 AI, 대상에게 다가간 뒤 공격, 떠오르는 데미지 숫자) |
 
 ## 아직 남아 있는 원래 코드 (레거시)
 
@@ -77,7 +79,7 @@
 - `game/` — `Camera.js`, `Listener.js`, `Config.js`(카메라 여백 상수) 외 전부
 - `engine/`, `common/`, `reverse/`, `test/`
 - `utils/` — `DisplayLogUpdater.js`, `RectUtils.js` 외 전부
-- `src/components/` — `App.jsx`, `DisplayLog.jsx`, `HelpOverlay.jsx`, `JobPanel.jsx` 외 전부
+- `src/components/` — `App.jsx`, `DisplayLog.jsx`, `HelpOverlay.jsx`, `JobPanel.jsx`, `Hud.jsx` 외 전부
 - 원래 코드에서만 쓰는 패키지: `iconv-lite`, `tga-js`, `sonner`, `react-icons`, `stats.js`, `vite-plugin-node-polyfills`
 
 ## 바뀐 커밋
@@ -87,3 +89,6 @@
 | `d0f5c32` | 원격 스크립트 실행 제거, `CNAME` 삭제, 배포 설정 정리 |
 | `7fbf1f6` | README 소개 문구 수정 |
 | `f020568` | 보석 이야기로 전환: 새 진입점, 리소스 구조, 임시 리소스, 문서 |
+| `289d123` | 단일 HTML 파일 빌드 |
+| `77de760` | 이동은 방향키·마우스로만 (Q W E R A S D F는 스킬 단축키) |
+| `b1da084` | 직업 4종과 직업 변경 |
