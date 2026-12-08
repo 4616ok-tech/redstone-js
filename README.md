@@ -16,8 +16,12 @@ yarn dev
 |---|---|
 | `yarn dev` | 개발 서버 실행 |
 | `yarn build` | 배포용 빌드 (`dist/`) |
+| `yarn build:single` | 리소스까지 모두 넣은 HTML 파일 하나로 빌드 (`dist-single/index.html`) |
 | `yarn preview` | 빌드 결과 미리보기 |
 | `yarn gen:placeholders` | 임시 리소스 다시 생성 (`public/resources/`를 덮어씀) |
+
+**단일 HTML 파일**: `yarn build:single`로 만든 `dist-single/index.html`은 서버 없이 더블클릭만으로 열립니다.
+그림·맵이 모두 파일 안에 들어 있으므로, 리소스를 바꿨다면 다시 빌드해야 반영됩니다.
 
 `master` 브랜치에 올리면 GitHub Actions가 GitHub Pages로 배포합니다.
 처음 한 번은 저장소 **Settings → Pages → Source**를 "GitHub Actions"로 설정해야 합니다.

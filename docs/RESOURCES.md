@@ -197,7 +197,22 @@ VITE_RESOURCE_BASE=https://cdn.example.com/jewel yarn build
 
 그 서버에는 `public/resources/`와 같은 구조로 파일을 올리고, 게임 사이트 주소에서 읽을 수 있도록 CORS를 허용해야 합니다.
 
-## 8. 출처 기록
+## 8. 단일 HTML 파일로 빌드할 때
+
+```bash
+yarn build:single
+```
+
+`public/resources/`의 모든 파일을 빌드할 때 HTML 안에 넣어서 `dist-single/index.html` 하나로 만듭니다
+(JSON·TMJ는 그대로, 이미지·소리는 data URL로. `scripts/embed-resources.js`).
+그래서 서버 없이 파일을 바로 열어도 동작합니다.
+
+- 리소스를 바꾼 뒤에는 **다시 빌드해야** 단일 파일에 반영됩니다.
+- 넣을 수 있는 형식: `.json` `.tmj` `.png` `.jpg` `.webp` `.gif` `.mp3` `.ogg` `.wav` (그 밖의 형식은 경고를 내고 건너뜀)
+- 리소스가 커질수록 HTML 파일도 커집니다(이미지는 원래 크기의 약 1.33배).
+- `VITE_RESOURCE_BASE`는 단일 파일 빌드에서는 쓰이지 않습니다.
+
+## 9. 출처 기록
 
 리소스를 바꿀 때마다 [CREDITS.md](CREDITS.md)에 만든 사람·출처·라이선스를 적어 두세요.
 외부 자산을 쓴다면 CC0처럼 이용 조건이 분명한 것을 쓰는 것이 안전합니다.
