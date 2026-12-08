@@ -20,11 +20,20 @@ const combatConfig = () => ResourceManager.manifest?.combat || {};
 /** 상태 이상 종류. manifest 의 키 순서가 표시 우선순위 (덧칠, 아이콘, HUD) */
 const statusOrder = () => Object.keys(combatConfig().status || {});
 
+/** 맞은 몬스터를 흰 실루엣으로 만드는 필터 (모든 몬스터가 함께 씀). RGB 를 1 로, 알파는 그대로 */
+let whiteFlash = null;
+const flashFilter = () => {
+    if (!whiteFlash) {
+        whiteFlash = new PIXI.ColorMatrixFilter();
+        whiteFlash.matrix = [0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0];
+    }
+    return whiteFlash;
+};
+
 /** 처음 자리(집)에서 이만큼 안에서 돌아다님 */
 const WANDER_RADIUS = 120;
 /** 집에서 이만큼 멀어지면 쫓기를 그만두고 돌아감 */
 const LEASH_RANGE = 500;
-const HIT_FLASH = 0.12;
 /** 상태 이상 아이콘 간격, HP 막대 위 높이 */
 const STATUS_ICON_GAP = 11;
 const STATUS_ICON_RISE = 8;
@@ -67,6 +76,8 @@ export default class Monster {
         this.waitTime = Math.random() * 3;
         this.attackTimer = 0;
         this.flashTimer = 0;
+        /** 흰 번쩍임 필터를 걸어 두었는지 */
+        this.flashOn = false;
         this.knockTimer = 0;
         this.knockVX = 0;
         this.knockVY = 0;
@@ -281,11 +292,21 @@ export default class Monster {
         if (ended) this.refreshLook();
     }
 
-    /** 덧칠(맞은 번쩍임 → 상태 이상 우선순위), 애니메이션 속도, 상태 아이콘 */
+    /** 맞은 뒤 흰 번쩍임 중인지 */
+    get flashing() {
+        return this.flashTimer > 0;
+    }
+
+    /** 덧칠(맞은 흰 번쩍임 → 상태 이상 우선순위), 애니메이션 속도, 상태 아이콘 */
     refreshLook() {
         const defs = combatConfig().status || {};
         const types = statusOrder().filter(type => this.status[type]);
-        if (this.flashTimer > 0) this.sprite.tint = 0xff7070;
+        const flashing = this.flashing;
+        if (flashing !== this.flashOn) {
+            this.flashOn = flashing;
+            this.sprite.filters = flashing ? [flashFilter()] : null;
+        }
+        if (flashing) this.sprite.tint = 0xffffff;
         else this.sprite.tint = types.length ? toColor(defs[types[0]].tint) : 0xffffff;
         if (this.alive) this.sprite.animationSpeed = this.status.freeze ? 0 : 0.12 * this.moveRate;
         const key = this.alive ? types.join(",") : "";
@@ -318,7 +339,10 @@ export default class Monster {
     hit(damage, fromX, fromY, knockback = 0, { flash = true } = {}) {
         if (!this.alive) return false;
         this.hp -= damage;
-        if (flash) this.flashTimer = HIT_FLASH;
+        if (flash) {
+            this.flashTimer = combatConfig().hitFlash ?? 0.08;
+            this.refreshLook();
+        }
         if (knockback > 0) {
             const d = dist(fromX, fromY, this.x, this.y) || 1;
             this.knockVX = (this.x - fromX) / d * knockback / KNOCKBACK_TIME;
@@ -354,6 +378,8 @@ export default class Monster {
         this.respawnTimer = this.def.respawn ?? 10;
         this.knockTimer = 0;
         this.flashTimer = 0;
+        this.flashOn = false;
+        this.sprite.filters = null;
         this.status = {};
         this.refreshLook();
         this.hpBar.visible = false;

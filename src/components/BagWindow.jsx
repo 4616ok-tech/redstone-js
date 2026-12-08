@@ -17,6 +17,7 @@ export const STAT_ROWS = [
     ["공격력", s => Math.round(s.attack)],
     ["방어력", s => Math.round(s.defense)],
     ["치명타", s => `${Math.round(s.crit * 10) / 10}%`],
+    ["균열타", s => `${Math.round((s.crack ?? 0) * 10) / 10}%`],
     ["회피", s => `${Math.round(s.evade * 10) / 10}%`],
     ["이동 속도", s => `${s.speed >= 0 ? "+" : ""}${Math.round(s.speed)}%`],
     ["공격 속도", s => `${s.attackSpeed >= 0 ? "+" : ""}${Math.round(s.attackSpeed)}%`],

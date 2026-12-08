@@ -323,6 +323,8 @@ export default class Hero {
             hpRegen: this.regenRate.hp ?? 0,
             cpGain: 0,
             skillPower: 0,
+            // 균열타 확률 % (모든 주인공 같은 기본값, 장비·버프의 crack 이 더해짐)
+            crack: ResourceManager.manifest?.combat?.crack?.chance ?? 0,
         };
         for (const [key, points] of Object.entries(this.attributes)) {
             const per = this.attributeConfig.list?.[key]?.stats || {};
@@ -358,6 +360,7 @@ export default class Hero {
         s.attack *= 1 + attackRate / 100;
         s.crit = Math.min(60, s.crit);
         s.evade = Math.min(50, s.evade);
+        s.crack = Math.min(ResourceManager.manifest?.combat?.crack?.maxChance ?? 20, s.crack);
         this.stats = s;
         this.maxHp = Math.round(s.hp);
         this.maxCp = Math.round(s.cp);

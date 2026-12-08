@@ -262,6 +262,8 @@ export default class ActiveSkill {
                 knockback: def.knockback,
                 from: { x, y },
                 skill: def,
+                // 낙하 타격(rain)은 치명타여도 멈추지 않음
+                hitStop: this.type !== "rain",
             });
         };
         const played = this.effects.anim(def.effect, x, y, {

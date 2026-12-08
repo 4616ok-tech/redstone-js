@@ -35,9 +35,9 @@ export const KIND_NAMES = { ...SLOT_NAMES, potion: "물약", material: "재료",
 export const STAT_NAMES = {
     attack: "공격력", defense: "방어력", hp: "최대 HP", cp: "최대 CP",
     crit: "치명타", evade: "회피", speed: "이동 속도", attackSpeed: "공격 속도",
-    hpRegen: "HP 회복", cpGain: "CP 충전",
+    hpRegen: "HP 회복", cpGain: "CP 충전", crack: "균열타",
 };
-export const PERCENT_STATS = new Set(["crit", "evade", "speed", "attackSpeed", "cpGain"]);
+export const PERCENT_STATS = new Set(["crit", "evade", "speed", "attackSpeed", "cpGain", "crack"]);
 
 export const formatStat = (stat, value) => {
     const v = Math.round(value * 10) / 10;

@@ -84,6 +84,12 @@ class Game {
     /** 화면 흔들림 (남은 시간, 세기) */
     shakeTime = 0;
     shakePower = 0;
+    /** 히트스톱: 남은 멈춤 시간, 다음 멈춤까지 쉬는 시간, 멈춘 횟수·프레임 수 (테스트용), 멈추지 않고 흐른 게임 시간 */
+    hitStopTime = 0;
+    hitStopGap = 0;
+    hitStopCount = 0;
+    frozenFrames = 0;
+    gameTime = 0;
 
     async init() {
         this.canvas = document.getElementById("canvas");
@@ -506,6 +512,32 @@ class Game {
         this.shakeTime = 0.25;
     }
 
+    /**
+     * 히트스톱: 게임 시간을 잠깐 멈춤 (치명타·균열타). 멈춘 동안과 끝난 뒤 hitStop.gap 초 동안은 새로 멈추지 않음
+     * @returns {boolean} 멈췄으면 true
+     */
+    hitStop(seconds) {
+        if (!(seconds > 0) || this.hitStopTime > 0 || this.hitStopGap > 0) return false;
+        this.hitStopTime = seconds;
+        this.hitStopCount++;
+        return true;
+    }
+
+    /** @returns {boolean} 이번 프레임을 멈추면 true */
+    updateHitStop(dt) {
+        if (this.hitStopTime > 0) {
+            this.frozenFrames++;
+            this.hitStopTime -= dt;
+            if (this.hitStopTime <= 0) {
+                this.hitStopTime = 0;
+                this.hitStopGap = ResourceManager.manifest.combat?.hitStop?.gap ?? 0.12;
+            }
+            return true;
+        }
+        this.hitStopGap = Math.max(0, this.hitStopGap - dt);
+        return false;
+    }
+
     /** 몬스터를 쓰러뜨렸을 때 (퀘스트) */
     onMonsterKilled(monster) {
         this.quests.onKill(monster.type);
@@ -656,6 +688,8 @@ class Game {
             this.map.destroy();
         }
         this.map = map;
+        this.hitStopTime = 0;
+        this.hitStopGap = 0;
         this.skillManager.clear();
         this.effects.clear();
         this.world.addChild(map.groundLayer, this.targetMarker, map.entityLayer, this.effects.layer);
@@ -685,38 +719,43 @@ class Game {
             return;
         }
 
-        const hero = this.hero;
-        const moved = hero.update(delta, this.map);
-        if (moved) {
-            hero.intent = null; // 직접 움직이면 자동 공격을 멈춤 (대상 선택은 유지)
-            hero.goal = null;
-        }
-        const approaching = !moved && (hero.goal ? this.updateGoal(dt) : this.combat.update(dt));
-        if (!moved && !approaching) hero.idle();
-        hero.tickStatus(dt);
-        if (hero.resonating && hero.cp <= 0) this.setHeroForm("base", "CP 가 바닥나서 원래 모습으로 돌아왔습니다.");
-        this.skillManager.update(dt);
+        // 히트스톱 중에는 게임 시간을 멈춤 (화면 어두워짐·흔들림·카메라·그리기는 계속)
+        const frozen = this.updateHitStop(dt);
+        if (!frozen) {
+            this.gameTime += dt;
+            const hero = this.hero;
+            const moved = hero.update(delta, this.map);
+            if (moved) {
+                hero.intent = null; // 직접 움직이면 자동 공격을 멈춤 (대상 선택은 유지)
+                hero.goal = null;
+            }
+            const approaching = !moved && (hero.goal ? this.updateGoal(dt) : this.combat.update(dt));
+            if (!moved && !approaching) hero.idle();
+            hero.tickStatus(dt);
+            if (hero.resonating && hero.cp <= 0) this.setHeroForm("base", "CP 가 바닥나서 원래 모습으로 돌아왔습니다.");
+            this.skillManager.update(dt);
 
-        this.monsters.update(dt, {
-            map: this.map,
-            hero,
-            onAttack: (monster) => this.combat.monsterAttacksHero(monster),
-            onDot: (monster, type, amount) => this.combat.dotTick(monster, type, amount),
-        });
-        this.saveTimer += dt;
-        if (this.saveTimer >= AUTOSAVE_INTERVAL) {
-            this.saveTimer = 0;
-            this.save();
+            this.monsters.update(dt, {
+                map: this.map,
+                hero,
+                onAttack: (monster) => this.combat.monsterAttacksHero(monster),
+                onDot: (monster, type, amount) => this.combat.dotTick(monster, type, amount),
+            });
+            this.saveTimer += dt;
+            if (this.saveTimer >= AUTOSAVE_INTERVAL) {
+                this.saveTimer = 0;
+                this.save();
+            }
+            this.npcs.update(dt, hero, (npc) => this.quests.markerFor(npc.key));
+            if (this.talkingNpc && Math.hypot(hero.x - this.talkingNpc.x, hero.y - this.talkingNpc.y) > TALK_CLOSE_RANGE) {
+                this.talkingNpc = null;
+                ["npc", "shop", "storage"].forEach(name => this.toggleWindow(name, "close"));
+            }
+            this.groundItems.update(dt, hero);
+            this.checkPortals();
+            this.effects.update(dt);
+            this.updateTargetMarker(now);
         }
-        this.npcs.update(dt, hero, (npc) => this.quests.markerFor(npc.key));
-        if (this.talkingNpc && Math.hypot(hero.x - this.talkingNpc.x, hero.y - this.talkingNpc.y) > TALK_CLOSE_RANGE) {
-            this.talkingNpc = null;
-            ["npc", "shop", "storage"].forEach(name => this.toggleWindow(name, "close"));
-        }
-        this.groundItems.update(dt, hero);
-        this.checkPortals();
-        this.effects.update(dt);
-        this.updateTargetMarker(now);
 
         Camera.x = this.hero.x;
         Camera.y = this.hero.y;

@@ -300,23 +300,42 @@ export default class Combat {
 
     /**
      * 몬스터 한 마리를 때림 (원작 코드의 actor.strike → target.hit)
-     * 받는 피해 = max(1, round(피해 × (1 − 원소 저항/100) × 방어 약화 배율)). 빙결은 피해 전에 풀리고, 이 공격이 다시 걸 수 있음
+     * 받는 피해 = max(1, round(피해 × (1 − 원소 저항/100) × 방어 약화 배율)) + 균열타. 빙결은 피해 전에 풀리고, 이 공격이 다시 걸 수 있음
+     * 균열타: 주인공 crack(%) 확률로 맞기 전 현재 HP 의 rate(15)% 를 더함 (우두머리는 최대 HP 의 bossCap(3)% 가 상한, 저항·약화 없음)
+     * 히트스톱: 치명타 hitStop.crit, 균열타 hitStop.crack 초 동안 게임 시간을 멈춤 (보통 타격은 hitStop.hit)
      * @param {import("./Monster").default} monster
      * @param {{ amount: number, crit?: boolean } | number} hit rollDamage() 결과
-     * @param {{ hitEffect?: string, knockback?: number, from?: { x: number, y: number } | null, skill?: SkillDef | null }} [options]
+     * @param {{
+     *   hitEffect?: string, knockback?: number, from?: { x: number, y: number } | null, skill?: SkillDef | null,
+     *   hitStop?: boolean, crack?: boolean | null,
+     * }} [options] hitStop: false 면 멈추지 않음 (낙하 타격), crack: true/false 로 균열타를 정함 (null 이면 확률)
      */
-    strike(monster, hit, { hitEffect = "hit", knockback = 0, from = null, skill = null } = {}) {
+    strike(monster, hit, { hitEffect = "hit", knockback = 0, from = null, skill = null, hitStop = true, crack: forceCrack = null } = {}) {
         if (!monster.alive) return;
         monster.breakFreeze();
+        const cfg = this.combatConfig;
         const { amount: raw, crit, charge = 0 } = typeof hit === "number" ? { amount: hit, crit: false } : hit;
         if (charge) this.hero.gainCp((this.cpConfig.perHit ?? 3) * charge);
         const element = this.elementOf(skill);
-        const amount = Math.max(1, Math.round(raw * (1 - monster.resist(element) / 100) * monster.damageTakenRate));
+        let amount = Math.max(1, Math.round(raw * (1 - monster.resist(element) / 100) * monster.damageTakenRate));
+        const crack = forceCrack ?? (Math.random() * 100 < (this.hero.stats?.crack ?? 0));
+        if (crack) {
+            const c = cfg.crack || {};
+            let bonus = Math.round(monster.hp * (c.rate ?? 15) / 100);
+            if (monster.def.boss) bonus = Math.min(bonus, Math.round(monster.maxHp * (c.bossCap ?? 3) / 100));
+            amount += bonus;
+        }
         const origin = from || this.hero;
         const killed = monster.hit(amount, origin.x, origin.y, knockback);
         const { dx, dy } = this.hitPoint(monster, monster.width, monster.height * monster.anchorY);
-        addHitEffect(this.effects, { actor: monster, dx, dy, effect: hitEffect, damage: amount, color: this.digitColor(element, crit), big: crit });
-        this.game.sound?.play(crit ? "crit" : "hit");
+        const color = crack ? "crack" : this.digitColor(element, crit);
+        addHitEffect(this.effects, { actor: monster, dx, dy, effect: hitEffect, damage: amount, color, big: crit || crack });
+        if (crack) this.effects.text(monster.x + dx, monster.y + dy - 60, "균열!", cfg.crack?.color ?? "#fccfcf", { size: 13, life: 0.7, rise: 30 });
+        this.game.sound?.play(crit || crack ? "crit" : "hit");
+        if (hitStop) {
+            const h = cfg.hitStop || {};
+            this.game.hitStop?.(crack ? h.crack ?? 0.08 : crit ? h.crit ?? 0.05 : h.hit ?? 0);
+        }
         if (killed) this.onMonsterKilled(monster);
         else this.applyStatus(monster, skill?.status, raw);
     }
