@@ -1,7 +1,7 @@
 # RedStoneJS
 RedStoneJS is an unofficial project to bring "RED STONE ONLINE" to web browsers 
 
-無料オンラインゲーム「RED STONE」をWEBに移植するプロジェクト
+無料オンラインゲーム「RED STONE」のファンメイドWEBゲームプロジェクト
 
 ![image](https://user-images.githubusercontent.com/63048878/218090436-f658501e-6b25-4191-924f-de1d788712d5.png)
 
@@ -10,7 +10,7 @@ RedStoneJS is an unofficial project to bring "RED STONE ONLINE" to web browsers
 Overview
 --------
 
-This project is designed to port the Red Stone Online to HTML5 (to make it available on browsers and mobiles)
+This is a fan-made HTML5 project based on Red Stone Online (playable on browsers and mobiles)
 
 Red Stone is 2D Fantasy MMORPG set in the fantasy world of Prandel.
 
