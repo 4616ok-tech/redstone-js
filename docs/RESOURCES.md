@@ -25,6 +25,19 @@ public/
         └── effects.json         이펙트 프레임/애니메이션 정의
 ```
 
+### 저장소 안 이미지 위치
+
+| 위치 | 내용 | 배포 |
+|---|---|---|
+| `public/resources/tiles/` | 바닥 타일 | ✅ |
+| `public/resources/objects/` | 나무·바위·덤불·보석 덩어리 | ✅ |
+| `public/resources/characters/` | 직업 4종 주인공 (PNG + JSON) | ✅ |
+| `public/resources/monsters/` | 몬스터 3종 (PNG + JSON) | ✅ |
+| `public/resources/effects/` | 이펙트·투사체·데미지 숫자 (PNG + JSON) | ✅ |
+| `public/favicon.png` | 브라우저 탭 아이콘 | ✅ |
+| `docs/images/screenshot.png` | README 화면 사진 | ❌ |
+| `legacy/public/` | 원래 RedStoneJS의 `card.jpg`, `favicon.ico` (지금은 쓰지 않음) | ❌ |
+
 ## 기본 규칙
 
 - **이미지 형식**: 배경이 투명한 PNG
