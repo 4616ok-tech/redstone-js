@@ -45,6 +45,13 @@ const FORM_COOLDOWN = 1.5;
 /** 공명하려면 이만큼 CP 가 있어야 함 (manifest.json 의 cp.resonanceMin 이 없을 때) */
 const RESONANCE_MIN_CP = 30;
 
+/** 이름 + 목적격 조사 (받침이 있으면 "을", 없으면 "를") */
+const objectName = (name) => {
+    const code = name.charCodeAt(name.length - 1) - 0xac00;
+    if (code < 0 || code > 11171) return `${name}을(를)`;
+    return `${name}${code % 28 ? "을" : "를"}`;
+};
+
 /** 자동 저장 간격 (초) */
 const AUTOSAVE_INTERVAL = 5;
 
@@ -225,13 +232,12 @@ class Game {
         window.dispatchEvent(new CustomEvent("jewel:jobChange", { detail: key }));
     }
 
-    /** 직업을 바꾸며 무기가 바뀌었으면 한 줄 안내 (예: "종술사 — 낡은 단검 → 가방, 놋쇠 손종 받음·장착") */
-    noticeWeapons(job, { stored, granted, equipped, grantFailed }) {
+    /**
+     * 직업을 바꾸며 무기가 바뀌었으면 한 줄 안내 (예: "종술사 — 낡은 단검 → 가방, 놋쇠 손종 받음·장착")
+     * 가방이 가득 차서 못 한 일도 같은 줄에 (예: "궁수 — 가방이 가득 차서 낡은 단검을 빼지 못했고 시작 무기도 받지 못했습니다 (맨손)")
+     */
+    noticeWeapons(job, { stored, kept = [], granted, equipped, grantFailed }) {
         if (stored.length || granted.length || equipped.length) this.sound?.play("equip");
-        if (grantFailed) {
-            this.message("가방이 가득 차서 시작 무기를 받지 못했습니다.");
-            return;
-        }
         const parts = [];
         if (stored.length) parts.push(`${stored.join(", ")} → 가방`);
         const left = [...equipped];
@@ -241,6 +247,14 @@ class Game {
             parts.push(`${name} 받음${i >= 0 ? "·장착" : ""}`);
         }
         if (left.length) parts.push(`${left.join(", ")} 장착`);
+        const failed = [];
+        if (kept.length) failed.push(`${objectName(kept.join(", "))} 빼지 못했`);
+        if (grantFailed) failed.push(`시작 무기${kept.length ? "도" : "를"} 받지 못했`);
+        if (failed.length) {
+            const weapon = this.hero.equipment[this.hero.activeWeaponSlot];
+            const bare = !weapon || this.hero.equipProblem(weapon);
+            parts.push(`가방이 가득 차서 ${failed.join("고 ")}습니다${bare ? " (맨손)" : ""}`);
+        }
         if (parts.length) this.message(`${job.def.name || job.key} — ${parts.join(", ")}`);
     }
 

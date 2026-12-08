@@ -16,7 +16,7 @@
 |---|---|---|---|
 | `public/resources/tiles/meadow-tiles.png` | `scripts/gen-placeholders.mjs`로 생성 | 이 저장소와 같음 | 임시 |
 | `public/resources/objects/*.png` | `scripts/gen-placeholders.mjs`로 생성 | 이 저장소와 같음 | 임시 |
-| `public/resources/characters/*.png`, `*.json` (직업 4종) | `scripts/gen-placeholders.mjs`로 생성 | 이 저장소와 같음 | 임시 |
+| `public/resources/characters/*.png`, `*.json` (직업 6종, 기본·공명 모습) | `scripts/gen-placeholders.mjs`로 생성 | 이 저장소와 같음 | 임시 |
 | `public/resources/monsters/*.png`, `*.json` (몬스터 6종) | `scripts/gen-placeholders.mjs`로 생성 | 이 저장소와 같음 | 임시 |
 | `public/resources/effects/effects.png`, `effects.json` (이펙트, 데미지 숫자) | `scripts/gen-placeholders.mjs`로 생성 | 이 저장소와 같음 | 임시 |
 | `public/resources/maps/*.tmj` (마을·들판·숲) | `scripts/gen-placeholders.mjs`, `scripts/gen/maps.mjs`로 생성 | 이 저장소와 같음 | 임시 |

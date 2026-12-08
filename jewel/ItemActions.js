@@ -113,9 +113,12 @@ export default class ItemActions {
 
     /**
      * 직업을 바꾼 뒤(또는 저장을 불러온 뒤) 무기 정리
-     * 1. 무기1·2 칸에서 지금 직업이 쓸 수 없는 무기는 가방으로 (가방이 가득 차면 칸에 그대로)
-     * 2. grant 면 그 직업의 시작 무기(startItems)를 보통 등급으로 가방에
+     * 1. 무기1·2 칸에서 지금 직업이 쓸 수 없는 무기는 가방으로.
+     *    가방이 가득 차면 가방의 맞는 무기와 자리를 맞바꾸고, 그것도 없으면 칸에 그대로(kept)
+     * 2. grant 면 그 직업의 시작 무기(startItems)를 보통 등급으로 가방에.
+     *    가방에 자리가 없어도 무기1 칸이 비어 있으면 거기에 바로 장착
      * 3. 무기1 칸이 비어 있으면 가방에서 가장 좋은 맞는 무기를 장착 (무기2 칸은 1에서 비운 경우에만)
+     * 4. 1에서 무기2 칸을 비웠고 그대로 비어 있으면 무기 칸을 1로
      * @param {{ grant?: boolean }} [options]
      * @returns {{ stored: string[], kept: string[], granted: string[], equipped: string[], grantFailed: boolean }} 아이템 이름 목록
      */
@@ -133,21 +136,37 @@ export default class ItemActions {
                 delete hero.equipment[slot];
                 cleared.add(slot);
                 result.stored.push(Items.displayName(item));
-            } else {
-                result.kept.push(Items.displayName(item));
+                continue;
             }
+            // 가방이 가득 참: 가방에 맞는 무기가 있으면 그 칸과 맞바꿈
+            const index = this.bestWeaponIndex();
+            if (index < 0) {
+                result.kept.push(Items.displayName(item));
+                continue;
+            }
+            hero.equipment[slot] = inventory.slots[index];
+            inventory.slots[index] = item;
+            result.stored.push(Items.displayName(item));
+            result.equipped.push(Items.displayName(hero.equipment[slot]));
         }
         if (grant) {
             for (const entry of hero.job.def.startItems || []) {
                 const [id, count = 1] = Array.isArray(entry) ? entry : [entry, 1];
                 if (!Items.def(id)) continue;
                 const item = Items.create(id, { count, grade: "normal" });
-                if (!inventory.canAdd(item)) {
-                    result.grantFailed = true;
+                if (inventory.canAdd(item)) {
+                    inventory.add(item);
+                    result.granted.push(Items.displayName(item));
                     continue;
                 }
-                inventory.add(item);
-                result.granted.push(Items.displayName(item));
+                // 가방에 자리가 없어도 무기1 칸이 비어 있고 맞는 무기이면 바로 장착
+                if (Items.def(id).kind === "weapon" && !hero.equipment.weapon && !hero.equipProblem(item)) {
+                    hero.equipment.weapon = item;
+                    result.granted.push(Items.displayName(item));
+                    result.equipped.push(Items.displayName(item));
+                    continue;
+                }
+                result.grantFailed = true;
             }
         }
         for (const slot of weaponSlots) {
@@ -158,6 +177,7 @@ export default class ItemActions {
             inventory.slots[index] = null;
             result.equipped.push(Items.displayName(hero.equipment[slot]));
         }
+        if (cleared.has("weapon2") && !hero.equipment.weapon2 && hero.weaponSet === 2) hero.weaponSet = 1;
         hero.recalcStats();
         inventory.changed();
         return result;
