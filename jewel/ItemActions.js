@@ -1,5 +1,5 @@
 import { addHitEffect } from "./HitEffect";
-import Items from "./Items";
+import Items, { slotsForKind } from "./Items";
 
 const POTION_COOLDOWN = 0.5;
 
@@ -39,9 +39,9 @@ export default class ItemActions {
         const def = Items.def(item?.id);
         if (!def?.restore) return false;
         if (hero.potionTimer > 0) return false;
-        const hp = def.restore.hp ?? 0, mp = def.restore.mp ?? 0;
-        if ((!hp || hero.hp >= hero.maxHp) && (!mp || hero.mp >= hero.maxMp)) {
-            this.game.message(hp ? "HP 가 가득 차 있습니다." : "MP 가 가득 차 있습니다.");
+        const hp = def.restore.hp ?? 0, cp = def.restore.cp ?? 0;
+        if ((!hp || hero.hp >= hero.maxHp) && (!cp || hero.cp >= hero.maxCp)) {
+            this.game.message(hp ? "HP 가 가득 차 있습니다." : "CP 가 가득 차 있습니다.");
             return false;
         }
         this.inventory.take(index, 1);
@@ -50,7 +50,7 @@ export default class ItemActions {
             const healed = hero.heal(hp);
             addHitEffect(this.game.effects, { actor: hero, dx: 0, dy: -hero.bodyHeight * 0.6, effect: null, damage: healed, color: "green" });
         }
-        if (mp) hero.mp = Math.min(hero.maxMp, hero.mp + mp);
+        if (cp) hero.cp = Math.min(hero.maxCp, hero.cp + cp);
         this.game.sound?.play("potion");
         return true;
     }
@@ -65,31 +65,21 @@ export default class ItemActions {
         return false;
     }
 
-    /** 1: HP 물약, 2: MP 물약. 가방에서 회복량이 가장 작은 것부터 씀 */
-    quickPotion(stat) {
-        const slots = this.inventory.slots;
-        let best = -1;
-        let bestAmount = Infinity;
-        slots.forEach((item, i) => {
-            const amount = Items.def(item?.id)?.restore?.[stat];
-            if (amount && amount < bestAmount) {
-                best = i;
-                bestAmount = amount;
-            }
-        });
-        if (best < 0) {
-            this.game.message(stat === "hp" ? "HP 물약이 없습니다." : "MP 물약이 없습니다.");
+    /** 단축 칸의 아이템: 가방에서 같은 아이템을 찾아 사용 */
+    useById(id) {
+        const index = this.inventory.slots.findIndex(item => item?.id === id);
+        if (index < 0) {
+            this.game.message(`${Items.def(id)?.name || id}이(가) 없습니다.`);
             return false;
         }
-        return this.drink(best);
+        return this.use(index);
     }
 
-    /** 가방의 물약 개수 (화면 아래 1·2 칸 표시용) */
-    potionCount(stat) {
-        return this.inventory.slots.reduce((sum, item) => sum + (Items.def(item?.id)?.restore?.[stat] ? item.count ?? 1 : 0), 0);
-    }
-
-    equip(index) {
+    /**
+     * 장착. slot 을 주지 않으면 알맞은 칸을 고름
+     * (무기: 지금 쓰는 무기 칸 → 빈 무기 칸, 반지: 빈 반지 칸 → 반지1)
+     */
+    equip(index, slot = null) {
         const hero = this.hero;
         const inventory = this.inventory;
         const item = inventory.slots[index];
@@ -100,12 +90,33 @@ export default class ItemActions {
             this.game.message(problem);
             return false;
         }
-        const slot = def.kind;
+        const slots = slotsForKind(def.kind);
+        if (!slot || !slots.includes(slot)) slot = this.pickSlot(def.kind, slots);
         const old = hero.equipment[slot] || null;
         inventory.slots[index] = old;
         hero.equipment[slot] = item;
         inventory.changed();
         hero.recalcStats();
+        this.game.sound?.play("equip");
+        return true;
+    }
+
+    pickSlot(kind, slots) {
+        const eq = this.hero.equipment;
+        if (kind === "weapon") {
+            const active = this.hero.activeWeaponSlot;
+            if (!eq[active]) return active;
+            return slots.find(s => !eq[s]) || active;
+        }
+        return slots.find(s => !eq[s]) || slots[0];
+    }
+
+    /** 무기 1 ↔ 2 */
+    swapWeapon() {
+        const hero = this.hero;
+        hero.setWeaponSet(hero.weaponSet === 2 ? 1 : 2);
+        const weapon = hero.equipment[hero.activeWeaponSlot];
+        this.game.message(`무기 ${hero.weaponSet}: ${weapon ? Items.displayName(weapon) : "맨손"}`);
         this.game.sound?.play("equip");
         return true;
     }

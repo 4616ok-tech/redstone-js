@@ -62,7 +62,7 @@ public/
       "anchor": [0.5, 0.9],
       "speed": 240,
       "animationSpeed": 0.15,
-      "stats": { "hp": 120, "mp": 50, "attack": 12 },
+      "stats": { "hp": 120, "cp": 100, "attack": 12 },
       "basicAttack": { "type": "continuous", "shots": 3, "missile": "dagger", "speed": 900, "power": 0.45, "range": 300, "cooldown": 0.8 },
       "skills": ["fan_throw", "shockwave", "first_aid"],
       "attackFps": 12,
@@ -72,8 +72,9 @@ public/
   "objects": {
     "tree": { "image": "objects/tree.png", "anchor": [0.5, 0.94], "blocking": true }
   },
-  "growth": { "expPerLevel": 20, "hp": 12, "mp": 5, "attack": 2 },
-  "regen": { "hp": 2, "mp": 3 },
+  "growth": { "expPerLevel": 20, "hp": 12, "cp": 2, "attack": 2 },
+  "regen": { "hp": 2 },
+  "cp": { "perHit": 3, "perHurt": 2, "resonanceMin": 30 },
   "respawnDelay": 2.5,
   "effects": {
     "spritesheet": "effects/effects.json",
@@ -81,7 +82,7 @@ public/
     "digits": { "white": "digit_w", "red": "digit_r", "green": "digit_g", "width": 10 }
   },
   "skills": {
-    "fan_throw": { "name": "부채 던지기", "type": "continuous", "shots": 7, "missile": "dagger", "speed": 900, "power": 0.5, "range": 300, "mp": 6, "cooldown": 2.5, "color": "#ffd166" }
+    "fan_throw": { "name": "부채 던지기", "type": "continuous", "shots": 7, "missile": "dagger", "speed": 900, "power": 0.5, "range": 300, "cp": 6, "cooldown": 2.5, "color": "#ffd166" }
   },
   "monsters": {
     "jelly": { "name": "초록 젤리", "spritesheet": "monsters/jelly.json", "anchor": [0.5, 0.9], "hp": 40, "attack": 4 }
@@ -101,13 +102,14 @@ public/
 | `jobs.<직업>.anchor` | 이미지에서 "발이 닿는 점"의 위치. `[가로, 세로]`, 0~1 비율 (`[0.5, 1]`이면 아래쪽 가운데) |
 | `jobs.<직업>.speed` | 이동 속도 (초당 픽셀) |
 | `jobs.<직업>.animationSpeed` | 애니메이션 속도. 화면 1프레임마다 넘어가는 장 수 (0.15 ≈ 60fps에서 초당 9장) |
-| `jobs.<직업>.stats` | 1레벨 능력치: `hp`, `mp`, `attack`(공격력) |
+| `jobs.<직업>.stats` | 1레벨 능력치: `hp`, `cp`(최대 CP), `attack`(공격력) |
 | `jobs.<직업>.basicAttack` | 기본 공격 (몬스터를 클릭했을 때). 형식은 스킬과 같음. [4. 직업](#4-직업주인공) 참고 |
 | `jobs.<직업>.attackFps`, `triggerFrame` | 공격 동작 속도, 발사 프레임 |
-| `jobs.<직업>.skills` | 스킬 이름 목록. 순서대로 Q W E R A S D F 칸에 들어감 (최대 8개) |
+| `jobs.<직업>.skills` | 스킬 이름 목록. 새로 시작하면 Q 칸부터 순서대로 들어감 (단축 칸은 끌어다 놓아 바꿀 수 있음) |
 | `objects` | 오브젝트 종류 이름 → 정의 (아래 [3. 오브젝트](#3-오브젝트) 참고) |
-| `growth` | 레벨 업: `expPerLevel`(다음 레벨까지 경험치 = 이 값 × 현재 레벨), 레벨마다 오르는 `hp` `mp` `attack` |
-| `regen` | 초당 자연 회복량 `hp`, `mp` |
+| `growth` | 레벨 업: `expPerLevel`(다음 레벨까지 경험치 = 이 값 × 현재 레벨), 레벨마다 오르는 `hp` `cp` `attack` |
+| `regen` | 초당 자연 회복량 `hp` (CP 는 저절로 차지 않음) |
+| `cp` | CP: `perHit`(기본 공격이 맞을 때), `perHurt`(몬스터에게 맞을 때), `resonanceMin`(보석 공명에 필요한 CP) |
 | `respawnDelay` | 주인공이 쓰러진 뒤 출발 지점에서 다시 일어나기까지 걸리는 시간(초) |
 | `effects` | 이펙트 그림과 데미지 숫자 (아래 [이펙트](#이펙트) 참고) |
 | `skills` | 스킬 이름 → 정의 (아래 [6. 스킬](#6-스킬) 참고) |
@@ -245,12 +247,12 @@ TexturePacker나 Aseprite로 내보내면 `frames`와 `meta`는 자동으로 만
 
 ### 능력치·공격·스킬
 
-| 직업 | HP | MP | 공격력 | 기본 공격 | 스킬 (Q / W / E) |
+| 직업 | HP | CP | 공격력 | 기본 공격 | 스킬 (Q / W / E) |
 |---|---|---|---|---|---|
-| 모험가 | 120 | 50 | 12 | 단검 3개 던지기 | 부채 던지기 / 충격파 / 응급 처치 |
-| 전사 | 160 | 40 | 14 | 칼로 2번 베기 | 회전 베기 / 방패 밀치기 / 응급 처치 |
-| 궁수 | 100 | 50 | 11 | 화살 1발 | 쌍화살 / 화살 소나기 / 응급 처치 |
-| 세공사 | 110 | 60 | 11 | 보석 2개 던지기 | 보석 던지기 / 수정 폭발 / 응급 처치 |
+| 모험가 | 120 | 100 | 12 | 단검 3개 던지기 | 부채 던지기 / 충격파 / 응급 처치 |
+| 전사 | 160 | 100 | 14 | 칼로 2번 베기 | 회전 베기 / 방패 밀치기 / 응급 처치 |
+| 궁수 | 100 | 100 | 11 | 화살 1발 | 쌍화살 / 화살 소나기 / 응급 처치 |
+| 세공사 | 110 | 100 | 11 | 보석 2개 던지기 | 보석 던지기 / 수정 폭발 / 응급 처치 |
 
 **공격 흐름** (엔진 원작 코드 `game/Player.js`, `game/actor/Actor.js`, `game/skill/*`의 방식을 옮김):
 몬스터를 누르면 사거리까지 다가가서 **공격 동작**을 시작하고, 동작의 **발사 프레임**(`triggerFrame`)에 스킬이 실행됩니다.
@@ -262,8 +264,8 @@ TexturePacker나 Aseprite로 내보내면 `frames`와 `meta`는 자동으로 만
 | `triggerFrame` | 공격 동작에서 실제로 발사·타격하는 프레임 번호 (0부터) |
 | `basicAttack` | 기본 공격. 형식은 스킬과 같음 ([6. 스킬](#6-스킬)의 `continuous`, `melee` 등). `cooldown`은 공격 간격(초) |
 
-레벨과 경험치는 직업과 상관없이 이어지고 브라우저에 저장됩니다(`localStorage`의 `jewel_progress`).
-직업을 바꾸면 HP·MP는 바꾸기 전과 같은 비율로 유지됩니다.
+레벨과 경험치는 직업과 상관없이 이어지고, 전체 저장(`localStorage`의 `jewel_save`)에 들어갑니다.
+직업을 바꾸면 HP는 바꾸기 전과 같은 비율로 유지되고, CP 는 그대로입니다.
 
 ## 5. 몬스터
 
@@ -303,9 +305,10 @@ TexturePacker나 Aseprite로 내보내면 `frames`와 `meta`는 자동으로 만
 ## 6. 스킬
 
 스킬은 `manifest.json`의 `skills`에 적습니다. 그림은 `effects`의 이펙트 이름으로 고릅니다([이펙트](#이펙트)).
-직업의 `skills` 목록에 이름을 넣으면 순서대로 Q W E R A S D F 칸에 들어갑니다. 화면 아래 스킬 칸을 클릭해도 됩니다.
+직업의 `skills` 목록에 이름을 넣으면 새로 시작할 때 Q 칸부터 들어갑니다. 스킬 창(K)에서 끌어다 단축 칸 Q W E R A S D F 에 놓을 수도 있습니다.
+보석 공명 중에는 `resonance.skills` 의 같은 순서 스킬로 바뀝니다.
 
-| 이름(key) | 스킬 | 종류 | 효과 | MP | 재사용 |
+| 이름(key) | 스킬 | 종류 | 효과 | CP | 재사용 |
 |---|---|---|---|---|---|
 | `fan_throw` | 부채 던지기 | continuous | 단검 7개를 부채꼴로 던짐, 각 ×0.5 | 6 | 2.5초 |
 | `shockwave` | 충격파 | explosion | 대상 주변 반경 90에 ×1.5, 화면 흔들림 | 8 | 4초 |
@@ -331,7 +334,7 @@ TexturePacker나 Aseprite로 내보내면 `frames`와 `meta`는 자동으로 만
 | `self_area` | (추가) | 자기 주변 범위를 때림 | `effect`, `radius`, `power`, `hitEffect`, `shake` |
 | `heal` | (추가) | 최대 HP × `heal` 만큼 회복 | `effect`, `heal` |
 
-공통 항목: `name`(화면 이름), `range`(사거리, 멀면 다가간 뒤 사용), `mp`, `cooldown`(초), `color`(스킬 칸 테두리 색), `knockback`(밀어내는 거리 px), `shake`(화면 흔들림 세기 px)
+공통 항목: `name`(화면 이름), `range`(사거리, 멀면 다가간 뒤 사용), `cp`(쓰는 CP), `cooldown`(초), `sound`(효과음 이름), `color`(스킬 칸 테두리 색), `knockback`(밀어내는 거리 px), `shake`(화면 흔들림 세기 px)
 
 대상을 고르지 않고 스킬을 쓰면 사거리 안팎의 가장 가까운 몬스터를 자동으로 고릅니다.
 
@@ -372,7 +375,7 @@ TexturePacker나 Aseprite로 내보내면 `frames`와 `meta`는 자동으로 만
 yarn gen:placeholders
 ```
 
-`public/resources/`의 타일·오브젝트·직업별 주인공·몬스터·맵과 `public/favicon.png`를 **모두 덮어씁니다**.
+`public/resources/`의 타일·오브젝트·직업별 주인공·마을 사람·몬스터·아이템 아이콘·맵·효과음·배경음 악보와 `public/favicon.png`를 **모두 덮어씁니다**.
 직접 그린 리소스로 바꾼 뒤에는 실행하지 마세요(`manifest.json`은 건드리지 않습니다).
 임시 맵(`meadow.tmj`)의 지형·오브젝트·몬스터 출현 위치도 이 스크립트가 만든 것이므로, Tiled로 고친 맵이 있다면 마찬가지로 주의하세요.
 
@@ -405,3 +408,26 @@ yarn build:single
 
 리소스를 바꿀 때마다 [CREDITS.md](CREDITS.md)에 만든 사람·출처·라이선스를 적어 두세요.
 외부 자산을 쓴다면 CC0처럼 이용 조건이 분명한 것을 쓰는 것이 안전합니다.
+
+## 12. 아이템·마을 사람·퀘스트·소리
+
+`manifest.json`에 있는 나머지 항목입니다.
+
+| 항목 | 뜻 |
+|---|---|
+| `items.spritesheet` | 아이템 아이콘 시트 (`icon_<이름>` 프레임, 32×32) |
+| `items.list` | 아이템 이름 → `name`, `kind`, `icon`, `level`, `weapon`, `stats`, `restore`(`hp`·`cp`), `price`, `stack`, `desc` |
+| `items.grades`, `items.options`, `items.groups` | 등급(보통·고급·희귀)과 추가 옵션 범위, 드롭 묶음 |
+| 장비 칸 | 투구·목걸이·갑옷·장갑·허리띠·신발 각 1, **무기 2** (`weapon` 무기1, `weapon2` 무기2: 보석 공명 중·X로 바꿨을 때 씀), **반지 8** (`ring1`~`ring8`) |
+| `monsters.<이름>.gold`, `drops` | 떨어뜨리는 골드 `[최소, 최대]`, 드롭 표 (`item` 또는 `group`, `chance`, `count`) |
+| `monsters.<이름>.boss` | 우두머리 (가까이 가면 화면 위에 큰 체력 막대) |
+| `startItems`, `startGold` | 새로 시작할 때 받는 물건과 골드 (직업별 `jobs.<직업>.startItems` 도 더함) |
+| `startQuickbar` | 새로 시작할 때 단축 칸 맨 뒤(D·F)에 놓을 물약 |
+| `startMap`, `townMap` | 처음 맵, 귀환 주문서로 가는 맵 |
+| `npcs` | 마을 사람 이름 → `name`, `spritesheet`(8방향 `stand_<방향>`), `greeting`(인사), `shop`(파는 아이템), `storage`(창고), `quests` |
+| `quests` | 퀘스트 이름 → `name`, `giver`, `desc`, `done`, `goal`(`kill`·`collect`, `target`, `count`), `level`, `requires`, `reward`(`exp`, `gold`, `items`) |
+| `sounds` | 효과음 이름 → `{ src, volume, jitter }` (WAV·MP3·OGG). 게임 코드가 부르는 이름: `hit` `crit` `swing` `cast` `hurt` `monsterDie` `heroDie` `coin` `pickup` `potion` `equip` `levelup` `quest` `questDone` `portal` `transform` `click` |
+| `music` | 배경음 이름 → 악보 JSON. 맵 속성 `bgm` 으로 고름 (형식은 `scripts/gen/sound.mjs` 의 `MUSIC`) |
+
+**맵에 넣는 것** (Tiled 점 오브젝트): 오브젝트 종류 이름, 몬스터 이름, `npc`(이름 = `npcs` 의 이름), `portal`(속성 `to` 도착 맵, `spawn` 도착 지점), `spawn`(이름 있는 도착 지점, `default` 는 처음 위치).
+맵 속성: `title`(화면 이름), `bgm`(배경음), `safe`(`true` 면 몬스터 없는 마을).

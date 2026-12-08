@@ -22,8 +22,8 @@ const read = () => {
         stats: { ...hero.stats },
         hp: Math.ceil(hero.hp),
         maxHp: hero.maxHp,
-        mp: Math.floor(hero.mp),
-        maxMp: hero.maxMp,
+        cp: Math.floor(hero.cp),
+        maxCp: hero.maxCp,
     };
 };
 
@@ -67,7 +67,7 @@ const CharacterContent = () => {
             ))}
             <div style={{ marginTop: 10, display: "grid", gridTemplateColumns: "1fr auto", rowGap: 2, fontSize: 11 }}>
                 <span style={{ color: "#adb5bd" }}>HP</span><span>{data.hp} / {data.maxHp}</span>
-                <span style={{ color: "#adb5bd" }}>MP</span><span>{data.mp} / {data.maxMp}</span>
+                <span style={{ color: "#adb5bd" }}>CP</span><span>{data.cp} / {data.maxCp}</span>
                 {STAT_ROWS.map(([name, fmt]) => (
                     <React.Fragment key={name}>
                         <span style={{ color: "#adb5bd" }}>{name}</span><span>{fmt(data.stats)}</span>

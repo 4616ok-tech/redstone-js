@@ -39,7 +39,7 @@ const read = () => {
             name: skill.name || key,
             color: skill.color,
             level: hero.skillLevel(key),
-            mp: hero.skillMp(key, skill),
+            cp: hero.skillCp(key, skill),
             cooldown: skill.cooldown || 0,
             desc: describeSkill(skill, hero.skillPowerRate(key)),
         });
@@ -68,19 +68,25 @@ const SkillContent = () => {
     return (
         <Window name="skills" title={`스킬 (K) — ${data.job}`} style={{ left: 296, top: 96, width: 340 }}>
             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
-                <span style={{ color: "#868e96", fontSize: 11 }}>레벨마다 위력 +10%, MP +5%</span>
+                <span style={{ color: "#868e96", fontSize: 11 }}>레벨마다 위력 +10%, CP +5% · 끌어서 단축 칸에</span>
                 <span id="skill-free" style={{ color: data.free ? "#ffd166" : "#868e96" }}>남은 포인트 {data.free}</span>
             </div>
             {data.rows.map(row => (
                 <div key={row.key} data-skill={row.key} style={{ display: "flex", alignItems: "center", gap: 8, padding: "5px 0", borderBottom: "1px solid rgba(255, 255, 255, 0.06)" }}>
-                    <span style={{ width: 10, height: 34, borderRadius: 2, background: row.color || "#fff", flex: "none" }} />
+                    <span
+                        data-drag-skill={row.key}
+                        draggable
+                        title="끌어서 화면 아래 단축 칸에 놓기"
+                        onDragStart={(e) => e.dataTransfer.setData("text/plain", `skill:${row.key}`)}
+                        style={{ width: 14, height: 34, borderRadius: 2, background: row.color || "#fff", flex: "none", cursor: "grab" }}
+                    />
                     <div style={{ flex: 1 }}>
                         <div>
                             <b>{row.name}</b> <span style={{ color: "#4cc9f0" }}>Lv.{row.level}</span>
                             <span style={{ marginLeft: 6, fontSize: 10, color: "#868e96" }}>{row.forms.join(" · ")}</span>
                         </div>
                         <div style={{ fontSize: 11, color: "#ced4da" }}>{row.desc}</div>
-                        <div style={{ fontSize: 10, color: "#868e96" }}>MP {row.mp} · 재사용 {row.cooldown}초</div>
+                        <div style={{ fontSize: 10, color: "#868e96" }}>CP {row.cp} · 재사용 {row.cooldown}초</div>
                     </div>
                     <button
                         data-raise={row.key}

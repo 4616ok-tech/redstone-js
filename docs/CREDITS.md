@@ -17,7 +17,12 @@
 | `public/resources/tiles/meadow-tiles.png` | `scripts/gen-placeholders.mjs`로 생성 | 이 저장소와 같음 | 임시 |
 | `public/resources/objects/*.png` | `scripts/gen-placeholders.mjs`로 생성 | 이 저장소와 같음 | 임시 |
 | `public/resources/characters/*.png`, `*.json` (직업 4종) | `scripts/gen-placeholders.mjs`로 생성 | 이 저장소와 같음 | 임시 |
-| `public/resources/monsters/*.png`, `*.json` (몬스터 3종) | `scripts/gen-placeholders.mjs`로 생성 | 이 저장소와 같음 | 임시 |
+| `public/resources/monsters/*.png`, `*.json` (몬스터 6종) | `scripts/gen-placeholders.mjs`로 생성 | 이 저장소와 같음 | 임시 |
 | `public/resources/effects/effects.png`, `effects.json` (이펙트, 데미지 숫자) | `scripts/gen-placeholders.mjs`로 생성 | 이 저장소와 같음 | 임시 |
-| `public/resources/maps/meadow.tmj` | `scripts/gen-placeholders.mjs`로 생성 | 이 저장소와 같음 | 임시 |
+| `public/resources/maps/*.tmj` (마을·들판·숲) | `scripts/gen-placeholders.mjs`, `scripts/gen/maps.mjs`로 생성 | 이 저장소와 같음 | 임시 |
+| `public/resources/characters/npc_*.png`, `*.json` (마을 사람 4명) | `scripts/gen-placeholders.mjs`로 생성 | 이 저장소와 같음 | 임시 |
+| `public/resources/items/items.png`, `items.json` (아이템 아이콘 40개) | `scripts/gen/items.mjs`로 생성 | 이 저장소와 같음 | 임시 |
+| `public/resources/objects/portal.*`, 마을·숲 오브젝트 | `scripts/gen/world.mjs`로 생성 | 이 저장소와 같음 | 임시 |
+| `public/resources/sounds/*.wav` (효과음 17개) | `scripts/gen/sound.mjs`로 합성 | 이 저장소와 같음 | 임시 |
+| `public/resources/music/*.json` (배경음 악보 3곡, 게임 안 신시사이저로 연주) | `scripts/gen/sound.mjs`에 직접 작곡 | 이 저장소와 같음 | 임시 |
 | `public/favicon.png` | `scripts/gen-placeholders.mjs`로 생성 | 이 저장소와 같음 | 임시 |

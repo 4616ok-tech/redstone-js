@@ -8,10 +8,11 @@ import FieldMap from "./FieldMap";
 import GroundItems from "./GroundItems";
 import Hero from "./Hero";
 import ItemActions from "./ItemActions";
-import Items from "./Items";
+import Items, { slotsForKind } from "./Items";
 import Monsters from "./Monsters";
 import Npcs, { TALK_RANGE } from "./Npcs";
 import Quests from "./Quests";
+import SaveData from "./SaveData";
 import Sound from "./Sound";
 import ResourceManager from "./ResourceManager";
 import SkillManager from "./skill/SkillManager";
@@ -21,9 +22,8 @@ const ENGINE_REPOSITORY_URL = "https://github.com/LostMyCode/redstone-js";
 
 /** 스킬 말고 다른 단축키 (e.code 기준) */
 const HOTKEYS = {
-    Digit1: (game) => game.itemActions.quickPotion("hp"),
-    Digit2: (game) => game.itemActions.quickPotion("mp"),
     Tab: (game) => game.toggleForm(),
+    KeyX: (game) => game.hero?.alive && game.itemActions.swapWeapon(),
     KeyI: (game) => game.toggleWindow("bag"),
     KeyC: (game) => game.toggleWindow("character"),
     KeyK: (game) => game.toggleWindow("skills"),
@@ -42,11 +42,11 @@ const TALK_CLOSE_RANGE = 160;
 
 /** 모습을 바꾼 뒤 다시 바꿀 수 있을 때까지 (초) */
 const FORM_COOLDOWN = 1.5;
-/** 공명하려면 이만큼 MP 가 있어야 함 */
-const RESONANCE_MIN_MP = 10;
+/** 공명하려면 이만큼 CP 가 있어야 함 (manifest.json 의 cp.resonanceMin 이 없을 때) */
+const RESONANCE_MIN_CP = 30;
 
-/** 마지막으로 고른 직업을 저장하는 브라우저 저장소 키 */
-const JOB_STORAGE_KEY = "jewel_job";
+/** 자동 저장 간격 (초) */
+const AUTOSAVE_INTERVAL = 5;
 
 /**
  * 보석 이야기 진입점.
@@ -128,25 +128,41 @@ class Game {
             updateDisplayLog("loading-status", "마을 사람들을 불러오는 중…");
             this.npcs = new Npcs(await Npcs.loadTypes(manifest.npcs));
 
+            const save = SaveData.read();
+            const legacy = save ? null : SaveData.readLegacy();
+            const startMap = save?.map && manifest.maps?.[save.map] ? save.map : manifest.startMap;
+
             updateDisplayLog("loading-status", "맵을 불러오는 중…");
-            await this.enterMap(manifest.startMap);
+            await this.enterMap(startMap);
 
             updateDisplayLog("loading-status", "직업을 불러오는 중…");
             await this.loadJobs(manifest);
             // 스킬 정의에 이름(key)을 붙여 둠 (스킬 레벨을 찾을 때 씀)
             for (const [key, skill] of Object.entries(manifest.skills || {})) skill.key = key;
-            this.hero = new Hero(this.jobs[this.pickStartJob(manifest)], {
+            this.hero = new Hero(this.jobs[this.pickStartJob(manifest, save?.job || legacy?.job)], {
                 growth: manifest.growth,
                 regen: manifest.regen,
                 attributes: manifest.attributes,
                 skillPoints: manifest.skillPoints,
             });
-            const spawn = this.map.spawnPoint;
+            if (save) {
+                SaveData.apply(this, save);
+            } else {
+                // 새로 시작 (예전 버전의 레벨은 옮겨 옴)
+                if (legacy) {
+                    this.hero.level = legacy.level;
+                    this.hero.exp = Math.min(legacy.exp, this.hero.expToNext - 1);
+                }
+                this.giveStartItems();
+            }
+            const spawn = save && save.map === this.map.key && Number.isFinite(save.x) && Number.isFinite(save.y) && !this.map.isBlockedAt(save.x, save.y)
+                ? { x: save.x, y: save.y }
+                : this.map.spawnPoint;
             this.hero.setPosition(spawn.x, spawn.y);
             this.map.entityLayer.addChild(this.hero.sprite);
             this.armPortals();
-            this.giveStartItems();
             this.showJob();
+            this.loadedFromSave = !!save;
 
             updateDisplayLog("loading-status", null);
         } catch (e) {
@@ -161,7 +177,13 @@ class Game {
         this.ticker.add(this.tick);
         this.ticker.start();
         this.ready = true;
+        this.saveTimer = 0;
+        if (SaveData.write(this)) SaveData.clearLegacy();
+        const saveNow = () => SaveData.write(this);
+        window.addEventListener("pagehide", saveNow);
+        document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && saveNow());
         window.dispatchEvent(new CustomEvent("jewel:ready"));
+        if (this.loadedFromSave) this.message(`이어서 시작합니다 — Lv.${this.hero.level} ${this.hero.job.def.name || this.hero.jobKey}`);
     }
 
     /** manifest.json 의 jobs 를 모두 미리 불러옴 (직업을 바꿀 때 바로 바뀌도록) */
@@ -175,11 +197,7 @@ class Game {
     }
 
     /** 저장된 직업 → manifest 의 defaultJob → 목록의 첫 번째 */
-    pickStartJob(manifest) {
-        let saved = null;
-        try {
-            saved = localStorage.getItem(JOB_STORAGE_KEY);
-        } catch (e) { }
+    pickStartJob(manifest, saved = null) {
         if (saved && this.jobs[saved]) return saved;
         if (manifest.defaultJob && this.jobs[manifest.defaultJob]) return manifest.defaultJob;
         return Object.keys(this.jobs)[0];
@@ -193,10 +211,8 @@ class Game {
         const job = this.jobs[key];
         if (!job || !this.hero || key === this.hero.jobKey) return;
         this.hero.setJob(job);
-        try {
-            localStorage.setItem(JOB_STORAGE_KEY, key);
-        } catch (e) { }
         this.showJob();
+        this.save();
         window.dispatchEvent(new CustomEvent("jewel:jobChange", { detail: key }));
     }
 
@@ -219,18 +235,25 @@ class Game {
             if (!Items.def(id)) continue;
             const item = Items.create(id, { count, grade: "normal" });
             const def = Items.def(id);
-            if (Items.isEquipment(def) && !hero.equipment[def.kind] && !hero.equipProblem(item)) hero.equipment[def.kind] = item;
+            const slot = Items.isEquipment(def) && !hero.equipProblem(item) ? slotsForKind(def.kind).find(s => !hero.equipment[s]) : null;
+            if (slot) hero.equipment[slot] = item;
             else hero.inventory.add(item);
         }
+        hero.resetQuickbars((manifest.startQuickbar || []).filter(id => Items.def(id)));
         hero.inventory.addGold(manifest.startGold ?? 0);
         hero.recalcStats();
         hero.hp = hero.maxHp;
-        hero.mp = hero.maxMp;
+        hero.cp = 0;
     }
 
     /** 화면의 창 열기·닫기 (src/components/ui/windows.js 가 받음) */
     toggleWindow(name, action = "toggle", data = undefined) {
         window.dispatchEvent(new CustomEvent("jewel:window", { detail: { name, action, data } }));
+    }
+
+    /** 지금 저장 */
+    save() {
+        return SaveData.write(this);
     }
 
     /** 경험치 받기 (글자, 레벨 업 연출) */
@@ -304,6 +327,7 @@ class Game {
         }
         await this.fadeTo(0, 0.35);
         this.traveling = false;
+        this.save();
         window.dispatchEvent(new CustomEvent("jewel:mapChange", { detail: mapKey }));
         return true;
     }
@@ -390,8 +414,9 @@ class Game {
         }
         if (hero.formCooldown > 0) return false;
         const toResonance = !hero.resonating;
-        if (toResonance && hero.mp < RESONANCE_MIN_MP) {
-            this.combat.note("MP 부족", 0x74c0fc);
+        const minCp = ResourceManager.manifest.cp?.resonanceMin ?? RESONANCE_MIN_CP;
+        if (toResonance && hero.cp < minCp) {
+            this.combat.note(`CP ${minCp} 이상 필요`, 0xffa94d);
             return false;
         }
         this.setHeroForm(toResonance ? "resonance" : "base");
@@ -401,6 +426,8 @@ class Game {
     setHeroForm(form, message = null) {
         const hero = this.hero;
         if (!hero.setForm(form)) return;
+        // 공명하면 무기 2 (끼워 두었으면), 돌아오면 무기 1
+        hero.setWeaponSet(form === "resonance" && hero.equipment.weapon2 ? 2 : 1);
         const resonance = hero.job.def.resonance;
         hero.formCooldown = FORM_COOLDOWN;
         // 모습마다 스킬이 달라서 스킬 사용 대기는 기본 공격으로 바꿈
@@ -463,8 +490,9 @@ class Game {
             expToNext: hero.expToNext,
             hp: Math.ceil(hero.hp),
             maxHp: hero.maxHp,
-            mp: Math.floor(hero.mp),
-            maxMp: hero.maxMp,
+            cp: Math.floor(hero.cp),
+            maxCp: hero.maxCp,
+            weapon: { set: hero.weaponSet, item: hero.equipment[hero.activeWeaponSlot] || null },
             alive: hero.alive,
             gold: hero.inventory.gold,
             attributePoints: hero.attributePointsFree,
@@ -475,25 +503,27 @@ class Game {
                 color: hero.job.def.resonance.color,
                 cooldown: hero.formCooldown ?? 0,
             },
-            potions: {
-                hp: this.itemActions.potionCount("hp"),
-                mp: this.itemActions.potionCount("mp"),
-            },
             slots: SKILL_KEY_LABELS.map((label, index) => {
-                const entry = this.combat.skillAt(index);
+                const entry = this.combat.slotAt(index);
                 if (!entry) return { label, index };
+                if (entry.type === "item") {
+                    const def = Items.def(entry.id);
+                    return { label, index, type: "item", id: entry.id, name: def.name, icon: def.icon, count: hero.inventory.countOf(entry.id) };
+                }
                 const { key, skill } = entry;
                 return {
                     label,
                     index,
+                    type: "skill",
                     key,
                     name: skill.name || key,
                     color: skill.color,
-                    mp: hero.skillMp(key, skill),
+                    usableForm: this.combat.canUseSkill(key),
+                    cp: hero.skillCp(key, skill),
                     level: hero.skillLevel(key),
                     cooldown: skill.cooldown || 0,
                     remaining: hero.cooldowns[key] || 0,
-                    enoughMp: hero.mp >= hero.skillMp(key, skill),
+                    enoughCp: hero.cp >= hero.skillCp(key, skill),
                 };
             }),
             quests: this.quests.tracked(),
@@ -616,7 +646,7 @@ class Game {
         const approaching = !moved && (hero.goal ? this.updateGoal(dt) : this.combat.update(dt));
         if (!moved && !approaching) hero.idle();
         hero.tickStatus(dt);
-        if (hero.resonating && hero.mp <= 0) this.setHeroForm("base", "MP 가 바닥나서 원래 모습으로 돌아왔습니다.");
+        if (hero.resonating && hero.cp <= 0) this.setHeroForm("base", "CP 가 바닥나서 원래 모습으로 돌아왔습니다.");
         this.skillManager.update(dt);
 
         this.monsters.update(dt, {
@@ -624,6 +654,11 @@ class Game {
             hero,
             onAttack: (monster) => this.combat.monsterAttacksHero(monster),
         });
+        this.saveTimer += dt;
+        if (this.saveTimer >= AUTOSAVE_INTERVAL) {
+            this.saveTimer = 0;
+            this.save();
+        }
         this.npcs.update(dt, hero, (npc) => this.quests.markerFor(npc.key));
         if (this.talkingNpc && Math.hypot(hero.x - this.talkingNpc.x, hero.y - this.talkingNpc.y) > TALK_CLOSE_RANGE) {
             this.talkingNpc = null;

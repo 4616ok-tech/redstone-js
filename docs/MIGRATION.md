@@ -44,7 +44,7 @@
 | 주인공 공격 동작 | `Heros/*.sad`의 공격 동작 | `game/actor/Actor.js` (`isTriggerFrame`) | `characters/<직업>.png`의 `attack_<방향>` | ✅ 교체 |
 | 포털 | `Interface/gateAnm.sad` | `game/GameMap.js` `renderPortals()` | — | ⬜ 미전환 (6단계) |
 | 미니맵 | `Scenario/Minimap/<맵>.tga` | `game/Minimap.js` | — | ⬜ 미전환 (6단계) |
-| 게임 UI | `Interface/interface.sd`, `shopIcon.sad`, `name_bar.sd`, `hitText.sd`, `etc_anm.sad`, `Misc/iconSkill.smi`, `Interface/game_v240203.zip` | `game/interface/CommonUI.js`, `GameBottomInterface.js` | React 화면 표시(`DisplayLog`, `HelpOverlay`, `JobPanel`, `Hud`: HP·MP·경험치, 스킬 칸, 공격 대상) | 🔶 일부 (스킬 아이콘 그림 없음) |
+| 게임 UI | `Interface/interface.sd`, `shopIcon.sad`, `name_bar.sd`, `hitText.sd`, `etc_anm.sad`, `Misc/iconSkill.smi`, `Interface/game_v240203.zip` | `game/interface/CommonUI.js`, `GameBottomInterface.js` | React 화면 표시(`DisplayLog`, `HelpOverlay`, `JobPanel`, `Hud`: HP·CP·경험치, 공용 단축 칸, 공격 대상) | 🔶 일부 (스킬 아이콘 그림 없음) |
 | 로딩 화면 | `Interface/loading.sd`, `loading2.sd`, `loading_bg.sd` | `game/interface/LoadingScreen.js` | 왼쪽 위 글자로 진행 상황 표시 | 🔶 임시 |
 | 배경음악 | `bgm.dat`, `Bgm/<파일>` | `game/SoundManager.js`, `game/BgmPlayer.js` | — | ⬜ 미전환 (7단계) |
 | 효과음 | `Sound/*.wav`, `Sound/monster/<이름>.wav` | `game/SoundManager.js` | — | ⬜ 미전환 (7단계) |

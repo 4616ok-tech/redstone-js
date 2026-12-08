@@ -600,7 +600,7 @@
         "h": 32
       }
     },
-    "icon_potion_mp_s": {
+    "icon_potion_cp_s": {
       "frame": {
         "x": 192,
         "y": 96,
@@ -620,7 +620,7 @@
         "h": 32
       }
     },
-    "icon_potion_mp": {
+    "icon_potion_cp": {
       "frame": {
         "x": 224,
         "y": 96,

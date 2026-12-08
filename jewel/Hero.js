@@ -27,26 +27,26 @@ const KEYS = {
  * @typedef {{ type?: "melee" | "projectile", range?: number, cooldown?: number, shape?: string, color?: string }} BasicAttackDef
  * @typedef {{
  *   name?: string, spritesheet: string, anchor?: [number, number], speed?: number, animationSpeed?: number,
- *   stats?: { hp?: number, mp?: number, attack?: number, defense?: number, crit?: number, evade?: number },
+ *   stats?: { hp?: number, cp?: number, attack?: number, defense?: number, crit?: number, evade?: number },
  *   weapon?: string, startItems?: string[], basicAttack?: BasicAttackDef, skills?: string[],
  * }} JobDef manifest.json 의 jobs 항목
  * @typedef {{
- *   name: string, spritesheet: string, color?: string, mpDrain?: number,
+ *   name: string, spritesheet: string, color?: string, cpDrain?: number,
  *   bonus?: Record<string, number>, basicAttack?: BasicAttackDef, skills?: string[],
  * }} ResonanceDef 보석 공명(두 번째 모습). bonus.attackRate 는 공격력 % 증가, 나머지는 능력치에 더함
  * @typedef {{ key: string, def: JobDef, sheet: PIXI.Spritesheet, resonanceSheet: PIXI.Spritesheet | null }} Job
  * @typedef {{ pointsPerLevel?: number, list?: Record<string, { name: string, desc?: string, stats: Record<string, number> }> }} AttributeConfig
  *   manifest.json 의 attributes: 레벨마다 받는 능력치 포인트와, 포인트 1 마다 오르는 능력치
- * @typedef {{ perLevel?: number, maxLevel?: number, powerPerLevel?: number, mpPerLevel?: number }} SkillPointConfig
- *   manifest.json 의 skillPoints: 레벨마다 받는 스킬 포인트, 스킬 레벨 1 마다 오르는 위력·MP(%)
+ * @typedef {{ perLevel?: number, maxLevel?: number, powerPerLevel?: number, cpPerLevel?: number }} SkillPointConfig
+ *   manifest.json 의 skillPoints: 레벨마다 받는 스킬 포인트, 스킬 레벨 1 마다 오르는 위력·CP 소모(%)
  */
 
 const ACTIONS = ["stand", "run"];
+/** 단축 칸 수 */
+export const QUICK_SLOTS = 8;
 
 const HIT_FLASH = 0.15;
 
-/** 레벨·경험치를 저장하는 브라우저 저장소 키 */
-const PROGRESS_STORAGE_KEY = "jewel_progress";
 
 /**
  * 주인공. 스프라이트시트의 애니메이션 이름은 `<동작>_<방향>` 규칙을 따릅니다.
@@ -98,10 +98,10 @@ export default class Hero {
         this.skillLevels = {};
         this.level = 1;
         this.exp = 0;
-        this.loadProgress();
         this.alive = true;
         this.hp = Infinity;
-        this.mp = Infinity;
+        /** CP: 싸우면서 차오르고(기본 공격 명중·피격) 스킬·보석 공명에 씀. 저절로 차지 않음 */
+        this.cp = 0;
 
         /** 공격 대상 (Monster) */
         this.target = null;
@@ -120,8 +120,16 @@ export default class Hero {
         this.inventory = new Inventory(Items.bagSize);
         /** 창고 (창고지기 NPC) */
         this.storage = new Inventory(Items.bagSize);
+        /** 장비 칸 이름(Items.EQUIP_SLOTS) → 아이템 */
         /** @type {Record<string, import("./Items").Item>} */
         this.equipment = {};
+        /** 지금 쓰는 무기 칸: 1 (weapon) 또는 2 (weapon2). 보석 공명 중에는 2 */
+        this.weaponSet = 1;
+        /**
+         * 단축 칸 8개 (Q W E R A S D F): { type: "skill", key } 또는 { type: "item", id }.
+         * 스킬은 기본 모습 이름으로 두고, 공명하면 같은 자리의 공명 스킬로 바뀜 (resolveSkill)
+         */
+        this.quickbar = Array(QUICK_SLOTS).fill(null);
         /** 공격 동작 중이면 { t, frames, fps, trigger, fired } */
         this.attackAnim = null;
         /** 이번 프레임에 공격 동작의 발사 프레임에 닿았으면 true (원작 코드의 isTriggerFrame) */
@@ -149,7 +157,33 @@ export default class Hero {
         this.sprite.animationSpeed = job.def.animationSpeed ?? 0.15;
         this.sprite.textures = this.getFrames(this.action, this.direction);
         this.sprite.play();
+        this.weaponSet = 1;
+        this.refreshQuickbarSkills();
         this.recalcStats();
+    }
+
+    /** 직업이 바뀌면 단축 칸의 스킬을 새 직업 것으로 (물약 칸은 그대로) */
+    refreshQuickbarSkills() {
+        const bar = this.quickbar.map(e => (e?.type === "item" ? e : null));
+        let i = 0;
+        for (const key of this.job.def.skills || []) {
+            while (i < QUICK_SLOTS && bar[i]) i++;
+            if (i >= QUICK_SLOTS) break;
+            bar[i++] = { type: "skill", key };
+        }
+        this.quickbar = bar;
+    }
+
+    /** 단축 칸의 스킬 이름 → 지금 모습에서 쓰는 스킬 (기본 ↔ 공명은 같은 순서끼리 짝) */
+    resolveSkill(key) {
+        const base = this.job.def.skills || [];
+        const res = this.job.def.resonance?.skills || [];
+        if (this.resonating) {
+            const i = base.indexOf(key);
+            return i >= 0 && res[i] ? res[i] : key;
+        }
+        const i = res.indexOf(key);
+        return i >= 0 && base[i] ? base[i] : key;
     }
 
     /** 보석 공명 중인지 */
@@ -200,30 +234,84 @@ export default class Hero {
         return null;
     }
 
-    /** 지금 효과가 있는 장비 (직업을 바꿔서 못 쓰게 된 무기 등은 빠짐) */
-    activeEquipment() {
-        return Object.values(this.equipment).filter(item => item && !this.equipProblem(item));
+    /** 지금 쓰는 무기 칸 이름 */
+    get activeWeaponSlot() {
+        return this.weaponSet === 2 ? "weapon2" : "weapon";
     }
 
-    /** 직업 기본 능력치 + 레벨 보너스 + 장비. HP·MP 는 바뀌기 전과 같은 비율을 유지 */
+    /** 지금 효과가 있는 장비 (쓰지 않는 무기 칸, 직업을 바꿔서 못 쓰게 된 무기 등은 빠짐) */
+    activeEquipment() {
+        const inactive = this.weaponSet === 2 ? "weapon" : "weapon2";
+        return Object.entries(this.equipment)
+            .filter(([slot, item]) => item && slot !== inactive && !this.equipProblem(item))
+            .map(([, item]) => item);
+    }
+
+    /** 무기 칸 바꾸기 (1 ↔ 2) */
+    setWeaponSet(set) {
+        const next = set === 2 ? 2 : 1;
+        if (next === this.weaponSet) return false;
+        this.weaponSet = next;
+        this.recalcStats();
+        return true;
+    }
+
+    // ------------------------------------------------------------ 단축 칸
+
+    /** 처음 단축 칸: 물약은 맨 뒤 칸들(D·F), 스킬은 Q 부터 */
+    resetQuickbars(potions = []) {
+        const bar = Array(QUICK_SLOTS).fill(null);
+        potions.slice(0, QUICK_SLOTS).forEach((id, i) => { bar[QUICK_SLOTS - potions.length + i] = { type: "item", id }; });
+        this.quickbar = bar;
+        this.refreshQuickbarSkills();
+        this.inventory.changed();
+    }
+
+    /** 단축 칸에 놓기 (entry 가 null 이면 비움). 공명 스킬은 짝인 기본 스킬 이름으로 저장 */
+    setQuickSlot(index, entry) {
+        if (index < 0 || index >= QUICK_SLOTS) return;
+        if (entry?.type === "skill") {
+            const res = this.job.def.resonance?.skills || [];
+            const i = res.indexOf(entry.key);
+            const base = this.job.def.skills || [];
+            entry = { type: "skill", key: i >= 0 && base[i] ? base[i] : entry.key };
+        }
+        this.quickbar[index] = entry ? { ...entry } : null;
+        this.inventory.changed();
+    }
+
+    swapQuickSlots(a, b) {
+        const bar = this.quickbar;
+        [bar[a], bar[b]] = [bar[b], bar[a]];
+        this.inventory.changed();
+    }
+
+    // ------------------------------------------------------------ CP
+
+    /** 싸워서 CP 얻기 (CP 충전 % 가 더해짐) */
+    gainCp(amount) {
+        if (!this.alive || amount <= 0) return;
+        this.cp = Math.min(this.maxCp, this.cp + amount * (1 + (this.stats?.cpGain ?? 0) / 100));
+    }
+
+    /** 직업 기본 능력치 + 레벨 보너스 + 능력치 포인트 + 장비 + 공명. HP 는 바뀌기 전과 같은 비율을 유지 */
     recalcStats() {
         const def = this.job.def;
         const base = def.stats || {};
         const g = this.growth;
         const bonus = this.level - 1;
         const hpRatio = Number.isFinite(this.hp) ? this.hp / this.maxHp : 1;
-        const mpRatio = Number.isFinite(this.mp) ? this.mp / this.maxMp : 1;
         const s = {
             attack: (base.attack ?? 10) + bonus * (g.attack ?? 2),
             defense: (base.defense ?? 0) + bonus * (g.defense ?? 0),
             hp: (base.hp ?? 100) + bonus * (g.hp ?? 12),
-            mp: (base.mp ?? 40) + bonus * (g.mp ?? 5),
+            cp: (base.cp ?? 100) + bonus * (g.cp ?? 2),
             crit: base.crit ?? 3,
             evade: base.evade ?? 2,
             speed: 0,
             attackSpeed: 0,
             hpRegen: this.regenRate.hp ?? 0,
-            mpRegen: this.regenRate.mp ?? 0,
+            cpGain: 0,
             skillPower: 0,
         };
         for (const [key, points] of Object.entries(this.attributes)) {
@@ -244,17 +332,16 @@ export default class Hero {
             else if (stat in s) s[stat] += value;
         }
         s.attack *= 1 + attackRate / 100;
-        if (resonance) s.mpRegen = -(resonance.mpDrain ?? 2); // 공명 중에는 MP 가 줄어듦
         s.crit = Math.min(60, s.crit);
         s.evade = Math.min(50, s.evade);
         this.stats = s;
         this.maxHp = Math.round(s.hp);
-        this.maxMp = Math.round(s.mp);
+        this.maxCp = Math.round(s.cp);
         this.attack = Math.round(s.attack);
         this.defense = Math.round(s.defense);
         this.speed = (def.speed ?? 240) * Math.max(0.5, 1 + s.speed / 100); // 초당 픽셀
         this.hp = this.alive ? Math.max(1, Math.round(this.maxHp * hpRatio)) : 0;
-        this.mp = Math.round(this.maxMp * mpRatio);
+        this.cp = Math.min(this.maxCp, Number.isFinite(this.cp) ? this.cp : 0);
         this.inventory.changed();
     }
 
@@ -320,10 +407,10 @@ export default class Hero {
         return 1 + ((this.skillLevel(key) - 1) * perLevel + (this.stats?.skillPower ?? 0)) / 100;
     }
 
-    /** 스킬 레벨에 따른 MP 소모량 */
-    skillMp(key, skill) {
-        const perLevel = this.skillPointConfig.mpPerLevel ?? 5;
-        return Math.round((skill.mp || 0) * (1 + (this.skillLevel(key) - 1) * perLevel / 100));
+    /** 스킬 레벨에 따른 CP 소모량 */
+    skillCp(key, skill) {
+        const perLevel = this.skillPointConfig.cpPerLevel ?? 5;
+        return Math.round((skill.cp || 0) * (1 + (this.skillLevel(key) - 1) * perLevel / 100));
     }
 
     /** 다음 레벨까지 필요한 경험치 */
@@ -343,26 +430,8 @@ export default class Hero {
         if (levels) {
             this.recalcStats();
             this.hp = this.maxHp;
-            this.mp = this.maxMp;
         }
-        this.saveProgress();
         return levels;
-    }
-
-    loadProgress() {
-        try {
-            const saved = JSON.parse(localStorage.getItem(PROGRESS_STORAGE_KEY) || "null");
-            if (saved && Number.isInteger(saved.level) && saved.level >= 1) {
-                this.level = saved.level;
-                this.exp = Math.max(0, Number(saved.exp) || 0);
-            }
-        } catch (e) { }
-    }
-
-    saveProgress() {
-        try {
-            localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify({ level: this.level, exp: this.exp }));
-        } catch (e) { }
     }
 
     /** @returns {boolean} 이 공격으로 쓰러졌으면 true */
@@ -379,11 +448,11 @@ export default class Hero {
         return true;
     }
 
-    /** 다시 일어남 (HP·MP 가득) */
+    /** 다시 일어남 (HP 가득, CP 는 0) */
     revive(x, y) {
         this.alive = true;
         this.hp = this.maxHp;
-        this.mp = this.maxMp;
+        this.cp = 0;
         this.cooldowns = {};
         this.basicTimer = 0;
         this.attackAnim = null;
@@ -464,7 +533,8 @@ export default class Hero {
     tickStatus(dt) {
         if (this.alive) {
             this.hp = Math.min(this.maxHp, this.hp + this.stats.hpRegen * dt);
-            this.mp = Math.max(0, Math.min(this.maxMp, this.mp + this.stats.mpRegen * dt));
+            // 보석 공명 중에는 CP 가 줄어듦
+            if (this.resonating) this.cp = Math.max(0, this.cp - (this.job.def.resonance?.cpDrain ?? 5) * dt);
         }
         this.formCooldown = Math.max(0, (this.formCooldown ?? 0) - dt);
         this.potionTimer = Math.max(0, this.potionTimer - dt);

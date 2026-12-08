@@ -27,7 +27,7 @@ export const describeItem = (item, { price = null } = {}) => {
         for (const o of item.options || []) lines.push({ text: formatStat(o.stat, o.value), color: grade?.color });
     }
     if (def.restore?.hp) lines.push({ text: `HP ${def.restore.hp} 회복` });
-    if (def.restore?.mp) lines.push({ text: `MP ${def.restore.mp} 회복` });
+    if (def.restore?.cp) lines.push({ text: `CP ${def.restore.cp} 채움` });
     if (def.desc) lines.push({ text: def.desc, color: "#ced4da" });
     if (price != null) lines.push({ text: price, color: "#ffd166" });
     else if (def.price) lines.push({ text: `판매 가격 ${Items.sellPrice(item)} 골드`, color: "#adb5bd" });

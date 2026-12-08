@@ -104,18 +104,53 @@ const Bar = ({ label, value, max, color, id }) => (
     </div>
 );
 
-const SkillSlot = ({ slot }) => {
-    const empty = !slot.key;
-    const cooling = slot.remaining > 0;
-    const usable = !empty && !cooling && slot.enoughMp;
+/** 단축 칸으로 끌어다 놓은 것 → 칸에 넣을 내용 */
+const dropEntry = (data) => {
+    const [type, key] = data.split(":");
+    if (type === "skill") return { type: "skill", key };
+    if (type === "bag") {
+        const item = Game.hero.inventory.slots[Number(key)];
+        const def = Items.def(item?.id);
+        if (def && ["potion", "scroll"].includes(def.kind)) return { type: "item", id: item.id };
+        Game.message("물약과 주문서만 단축 칸에 놓을 수 있습니다.");
+    }
+    return null;
+};
+
+/**
+ * 단축 칸 하나 (Q W E R A S D F): 스킬 또는 물약·주문서.
+ * 스킬 창의 스킬, 가방의 물약을 끌어다 놓기 · 칸끼리 끌어서 바꾸기 · 오른쪽 클릭으로 비우기
+ */
+const QuickSlot = ({ slot }) => {
+    const empty = !slot.type;
+    const isItem = slot.type === "item";
+    const cooling = !isItem && slot.remaining > 0;
+    const blocked = !empty && !isItem && (!slot.enoughCp || !slot.usableForm);
+    const usable = !empty && !cooling && !blocked && (!isItem || slot.count > 0);
+    const title = empty ? `${slot.label}: 비어 있음 (스킬 창의 스킬이나 가방의 물약을 끌어다 놓기)`
+        : isItem ? `${slot.name} ${slot.count}개 (${slot.label}) — 오른쪽 클릭: 비우기`
+            : `${slot.name} Lv.${slot.level} (${slot.label}) — CP ${slot.cp}, 재사용 ${slot.cooldown}초${slot.usableForm ? "" : " · 지금 모습으로는 못 씀"}`;
     return (
         <button
             data-slot={slot.label}
-            title={empty ? `${slot.label}: 비어 있음` : `${slot.name} Lv.${slot.level} (${slot.label}) — MP ${slot.mp}, 재사용 ${slot.cooldown}초`}
-            disabled={empty}
+            data-entry={empty ? "" : isItem ? `item:${slot.id}` : `skill:${slot.key}`}
+            title={title}
+            draggable={!empty}
+            onDragStart={(e) => e.dataTransfer.setData("text/plain", `quick:${slot.index}`)}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+                e.preventDefault();
+                const data = e.dataTransfer.getData("text/plain");
+                if (data.startsWith("quick:")) Game.hero.swapQuickSlots(Number(data.slice(6)), slot.index);
+                else {
+                    const entry = dropEntry(data);
+                    if (entry) Game.hero.setQuickSlot(slot.index, entry);
+                }
+            }}
+            onContextMenu={(e) => { e.preventDefault(); if (!empty) Game.hero.setQuickSlot(slot.index, null); }}
             onClick={(e) => {
                 e.currentTarget.blur();
-                Game.combat.useSkillSlot(slot.index);
+                if (!empty) Game.combat.useSkillSlot(slot.index);
             }}
             style={{
                 position: "relative",
@@ -127,7 +162,7 @@ const SkillSlot = ({ slot }) => {
                 fontSize: 11,
                 lineHeight: 1.1,
                 background: empty ? "rgba(255, 255, 255, 0.05)" : "rgba(255, 255, 255, 0.12)",
-                border: `2px solid ${empty ? "rgba(255, 255, 255, 0.15)" : slot.color || "#fff"}`,
+                border: `2px solid ${empty ? "rgba(255, 255, 255, 0.15)" : isItem ? "rgba(255, 255, 255, 0.4)" : slot.color || "#fff"}`,
                 borderRadius: 4,
                 cursor: empty ? "default" : "pointer",
                 overflow: "hidden",
@@ -135,10 +170,16 @@ const SkillSlot = ({ slot }) => {
                 pointerEvents: "auto",
             }}
         >
-            <span style={{ position: "absolute", left: 3, top: 1, fontSize: 10, fontWeight: "bold", opacity: 0.8 }}>{slot.label}</span>
-            {!empty && <span style={{ display: "block", padding: "10px 2px 0", wordBreak: "keep-all" }}>{slot.name}</span>}
-            {!empty && !slot.enoughMp && !cooling && (
-                <span style={{ position: "absolute", inset: 0, background: "rgba(40, 80, 160, 0.45)" }} />
+            <span style={{ position: "absolute", left: 3, top: 1, fontSize: 10, fontWeight: "bold", opacity: 0.8, zIndex: 1 }}>{slot.label}</span>
+            {isItem && (
+                <>
+                    <span style={{ position: "absolute", left: 7, top: 7, ...Items.iconStyle(slot.icon) }} />
+                    <span style={{ position: "absolute", right: 3, bottom: 1, fontSize: 10, fontWeight: "bold", textShadow: "0 0 2px #000, 0 0 2px #000" }}>{slot.count}</span>
+                </>
+            )}
+            {!empty && !isItem && <span style={{ display: "block", padding: "10px 2px 0", wordBreak: "keep-all" }}>{slot.name}</span>}
+            {blocked && !cooling && (
+                <span style={{ position: "absolute", inset: 0, background: slot.usableForm ? "rgba(160, 90, 20, 0.45)" : "rgba(0, 0, 0, 0.55)" }} />
             )}
             {cooling && (
                 <>
@@ -152,30 +193,34 @@ const SkillSlot = ({ slot }) => {
     );
 };
 
-/** 물약 단축 칸 (1: HP, 2: MP) */
-const PotionSlot = ({ label, stat, icon, count }) => (
-    <button
-        data-potion={stat}
-        title={`${stat === "hp" ? "HP" : "MP"} 물약 (${label})`}
-        onClick={(e) => { e.currentTarget.blur(); Game.itemActions.quickPotion(stat); }}
-        style={{
-            position: "relative", width: 40, height: 46, padding: 0, display: "flex", alignItems: "center", justifyContent: "center",
-            background: "rgba(255, 255, 255, 0.08)", border: "2px solid rgba(255, 255, 255, 0.3)", borderRadius: 4,
-            cursor: "pointer", pointerEvents: "auto", opacity: count ? 1 : 0.5,
-        }}
-    >
-        <span style={{ position: "absolute", left: 3, top: 1, fontSize: 10, fontWeight: "bold", color: "#fff", opacity: 0.8 }}>{label}</span>
-        <span style={{ display: "block", ...Items.iconStyle(icon) }} />
-        <span style={{ position: "absolute", right: 3, bottom: 1, fontSize: 10, fontWeight: "bold", color: "#fff", textShadow: "0 0 2px #000" }}>{count}</span>
-    </button>
-);
+/** 지금 쓰는 무기 (X: 무기 1 ↔ 2) */
+const WeaponSlot = ({ weapon }) => {
+    const def = Items.def(weapon.item?.id);
+    return (
+        <button
+            id="hud-weapon"
+            data-set={weapon.set}
+            title={`무기 ${weapon.set}: ${weapon.item ? Items.displayName(weapon.item) : "맨손"} (X: 무기 바꾸기)`}
+            onClick={(e) => { e.currentTarget.blur(); Game.itemActions.swapWeapon(); }}
+            style={{
+                position: "relative", width: 46, height: 46, padding: 0, color: "#fff", fontFamily: FONT,
+                background: "rgba(255, 255, 255, 0.08)", border: "2px solid rgba(255, 255, 255, 0.35)", borderRadius: 4,
+                cursor: "pointer", pointerEvents: "auto",
+            }}
+        >
+            <span style={{ position: "absolute", left: 3, top: 1, fontSize: 10, fontWeight: "bold", opacity: 0.8, zIndex: 1 }}>X</span>
+            {def && <span style={{ position: "absolute", left: 7, top: 7, ...Items.iconStyle(def.icon) }} />}
+            <span style={{ position: "absolute", right: 3, bottom: 1, fontSize: 10, fontWeight: "bold", textShadow: "0 0 2px #000, 0 0 2px #000" }}>{weapon.set}</span>
+        </button>
+    );
+};
 
 /** 보석 공명 단추 (Tab) */
 const FormSlot = ({ form }) => (
     <button
         id="hud-form"
         data-active={form.active ? "1" : "0"}
-        title={`보석 공명: ${form.name}의 모습 (Tab) — 공명 중에는 MP 가 줄어듭니다`}
+        title={`보석 공명: ${form.name}의 모습 (Tab) — 공명 중에는 CP 가 줄어듭니다, 무기 2 를 씀`}
         onClick={(e) => { e.currentTarget.blur(); Game.toggleForm(); }}
         style={{
             position: "relative", width: 46, height: 46, padding: 0, color: "#fff", fontFamily: FONT, fontSize: 11, lineHeight: 1.1,
@@ -190,7 +235,7 @@ const FormSlot = ({ form }) => (
     </button>
 );
 
-/** 화면 아래 HP·MP·경험치와 스킬 칸, 위쪽 공격 대상, 가운데 안내 문구 */
+/** 화면 아래 HP·CP·경험치와 단축 칸, 위쪽 공격 대상, 가운데 안내 문구 */
 export default function Hud() {
     const [hud, setHud] = useState(() => Game.getHud());
     const [message, setMessage] = useState(null);
@@ -232,18 +277,16 @@ export default function Hud() {
                 <div style={styles.bars}>
                     <div id="hud-level" style={styles.level}>Lv.{hud.level}</div>
                     <Bar id="hud-hp" label="HP" value={hud.hp} max={hud.maxHp} color="#e63946" />
-                    <Bar id="hud-mp" label="MP" value={hud.mp} max={hud.maxMp} color="#3a86ff" />
+                    <Bar id="hud-cp" label="CP" value={hud.cp} max={hud.maxCp} color="#f08c00" />
                     <Bar id="hud-exp" label="EXP" value={hud.exp} max={hud.expToNext} color="#9d4edd" />
                 </div>
                 <div style={styles.slots}>
+                    <WeaponSlot weapon={hud.weapon} />
                     {hud.form && <FormSlot form={hud.form} />}
-                    {hud.form && <div style={styles.gap} />}
-                    {hud.slots.slice(0, 4).map(slot => <SkillSlot key={slot.label} slot={slot} />)}
                     <div style={styles.gap} />
-                    {hud.slots.slice(4).map(slot => <SkillSlot key={slot.label} slot={slot} />)}
+                    {hud.slots.slice(0, 4).map(slot => <QuickSlot key={slot.label} slot={slot} />)}
                     <div style={styles.gap} />
-                    <PotionSlot label="1" stat="hp" icon="potion_hp_s" count={hud.potions.hp} />
-                    <PotionSlot label="2" stat="mp" icon="potion_mp_s" count={hud.potions.mp} />
+                    {hud.slots.slice(4).map(slot => <QuickSlot key={slot.label} slot={slot} />)}
                 </div>
             </div>
         </>

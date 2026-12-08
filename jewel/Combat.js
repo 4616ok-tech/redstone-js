@@ -21,7 +21,7 @@ const DEFENSE_K = 40;
  *   power?: number, range?: number, radius?: number, knockback?: number, shots?: number, hits?: number,
  *   missile?: string, speed?: number, effect?: string, hitEffect?: string, castingTime?: number, shake?: number,
  *   strikes?: number, strikeRadius?: number, duration?: number, period?: number, heal?: number,
- *   mp?: number, cooldown?: number, color?: string,
+ *   cp?: number, cooldown?: number, color?: string, sound?: string,
  * }} SkillDef manifest.json 의 skills 항목 (직업의 basicAttack 도 같은 형식)
  */
 
@@ -62,11 +62,24 @@ export default class Combat {
         return this.hero.formDef.basicAttack || DEFAULT_BASIC;
     }
 
-    /** 단축키 칸 번호 → 그 칸의 스킬 (지금 모습의 skills 순서대로 Q W E R A S D F) */
-    skillAt(index) {
-        const key = this.hero?.formDef.skills?.[index];
-        const skill = key && this.skills[key];
-        return skill ? { key, skill } : null;
+    /** 단축 칸 (Q W E R A S D F) 의 내용: 스킬 { type, key, skill } 또는 아이템 { type, id } */
+    slotAt(index) {
+        const entry = this.hero?.quickbar[index];
+        if (!entry) return null;
+        if (entry.type === "item") return Items.def(entry.id) ? { type: "item", id: entry.id } : null;
+        const key = this.hero.resolveSkill(entry.key);
+        const skill = this.skills[key];
+        return skill ? { type: "skill", key, skill } : null;
+    }
+
+    /** 지금 모습으로 쓸 수 있는 스킬인지 (공명 스킬은 공명 중에만) */
+    canUseSkill(key) {
+        return (this.hero?.formDef.skills || []).includes(key);
+    }
+
+    /** CP 설정 (manifest.json 의 cp) */
+    get cpConfig() {
+        return ResourceManager.manifest?.cp || {};
     }
 
     setTarget(monster) {
@@ -97,22 +110,27 @@ export default class Combat {
     }
 
     /**
-     * 단축키 칸의 스킬 사용
+     * 단축 칸 사용: 스킬이면 스킬, 물약·주문서면 그 아이템
      * @returns {boolean} 사용(또는 사용하러 이동)을 시작했으면 true
      */
     useSkillSlot(index) {
         const hero = this.hero;
         if (!hero?.alive) return false;
-        const entry = this.skillAt(index);
+        const entry = this.slotAt(index);
         if (!entry) return false;
+        if (entry.type === "item") return this.game.itemActions.useById(entry.id);
         const { key, skill } = entry;
+        if (!this.canUseSkill(key)) {
+            this.note("지금 모습으로는 쓸 수 없음");
+            return false;
+        }
 
         if ((hero.cooldowns[key] || 0) > 0) {
             this.note("재사용 대기 중");
             return false;
         }
-        if (hero.mp < hero.skillMp(key, skill)) {
-            this.note("MP 부족", 0x74c0fc);
+        if (hero.cp < hero.skillCp(key, skill)) {
+            this.note("CP 부족", 0xffa94d);
             return false;
         }
         if (skill.type === "heal" || skill.type === "self_area") {
@@ -171,7 +189,7 @@ export default class Combat {
         hero.face(target.x, target.y);
 
         if (skill) {
-            if ((hero.cooldowns[intent.key] || 0) <= 0 && hero.mp >= hero.skillMp(intent.key, skill)) {
+            if ((hero.cooldowns[intent.key] || 0) <= 0 && hero.cp >= hero.skillCp(intent.key, skill)) {
                 this.castSkill(intent.key, skill, target);
             }
             hero.intent = { kind: "basic" };
@@ -194,7 +212,7 @@ export default class Combat {
      */
     castSkill(key, skill, target) {
         const hero = this.hero;
-        hero.mp -= hero.skillMp(key, skill);
+        hero.cp -= hero.skillCp(key, skill);
         hero.cooldowns[key] = skill.cooldown || 0;
         hero.basicTimer = Math.max(hero.basicTimer, 0.3);
         this.effects.text(hero.x, hero.y - 66, skill.name || key, skill.color, { size: 13, life: 0.8, rise: 16 });
@@ -214,7 +232,9 @@ export default class Combat {
         const crit = Math.random() * 100 < (hero.stats?.crit ?? 0);
         const rate = skill?.key ? hero.skillPowerRate(skill.key) : 1;
         const amount = Math.max(1, Math.round(hero.attack * power * rate * variance() * (crit ? CRIT_MULTIPLIER : 1)));
-        return { amount, crit };
+        // 기본 공격이 맞으면 CP 가 참 (여러 발 쏘는 기본 공격은 한 발에 나눠서)
+        const charge = skill?.key ? 0 : 1 / Math.max(1, skill?.shots ?? 1);
+        return { amount, crit, charge };
     }
 
     /** 맞은 자리: 몸통 안의 무작위 위치 (원작 코드의 HEOP_HIT_ZONE) */
@@ -232,7 +252,8 @@ export default class Combat {
      */
     strike(monster, hit, { hitEffect = "hit", knockback = 0, from = null } = {}) {
         if (!monster.alive) return;
-        const { amount, crit } = typeof hit === "number" ? { amount: hit, crit: false } : hit;
+        const { amount, crit, charge = 0 } = typeof hit === "number" ? { amount: hit, crit: false } : hit;
+        if (charge) this.hero.gainCp((this.cpConfig.perHit ?? 3) * charge);
         const origin = from || this.hero;
         const killed = monster.hit(amount, origin.x, origin.y, knockback);
         const { dx, dy } = this.hitPoint(monster, monster.width, monster.height * monster.anchorY);
@@ -283,6 +304,7 @@ export default class Combat {
         const { dx, dy } = this.hitPoint(hero, 24, hero.bodyHeight);
         addHitEffect(this.effects, { actor: hero, dx, dy, effect: "hit", damage, color: "red" });
         this.game.sound?.play("hurt");
+        hero.gainCp(this.cpConfig.perHurt ?? 2);
         if (hero.takeDamage(damage)) this.game.onHeroDied();
     }
 }

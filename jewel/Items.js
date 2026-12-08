@@ -2,22 +2,42 @@ import * as PIXI from "pixi.js";
 
 import ResourceManager from "./ResourceManager";
 
-/** 장비 칸 (화면 표시 순서) */
-export const EQUIP_SLOTS = ["helmet", "amulet", "weapon", "armor", "gloves", "belt", "ring", "boots"];
+/** 장비 종류 이름 (아이템 정의의 kind) */
 export const SLOT_NAMES = {
     weapon: "무기", helmet: "투구", armor: "갑옷", gloves: "장갑",
     boots: "신발", belt: "허리띠", ring: "반지", amulet: "목걸이",
 };
+/** 반지 칸 수 */
+export const RING_SLOTS = 8;
+/**
+ * 장비 칸: 무기 2개 (weapon 은 기본, weapon2 는 보석 공명·무기 바꾸기용), 반지 8개 (ring1 ~ ring8)
+ * 칸 이름 → 들어가는 장비 종류(kind)
+ */
+export const SLOT_KINDS = {
+    helmet: "helmet", amulet: "amulet", weapon: "weapon", weapon2: "weapon", armor: "armor",
+    gloves: "gloves", belt: "belt", boots: "boots",
+    ...Object.fromEntries(Array.from({ length: RING_SLOTS }, (_, i) => [`ring${i + 1}`, "ring"])),
+};
+export const EQUIP_SLOTS = Object.keys(SLOT_KINDS);
+/** 칸 이름 → 화면에 쓰는 짧은 이름 */
+export const slotLabel = (slot) => {
+    if (slot === "weapon") return "무기1";
+    if (slot === "weapon2") return "무기2";
+    if (slot.startsWith("ring")) return `반지${slot.slice(4)}`;
+    return SLOT_NAMES[slot] || slot;
+};
+/** 장비 종류 → 들어갈 수 있는 칸들 */
+export const slotsForKind = (kind) => EQUIP_SLOTS.filter(slot => SLOT_KINDS[slot] === kind);
 export const WEAPON_NAMES = { dagger: "단검", sword: "검", bow: "활", pouch: "보석 주머니" };
 export const KIND_NAMES = { ...SLOT_NAMES, potion: "물약", material: "재료", scroll: "주문서" };
 
 /** 능력치 이름. PERCENT 는 % 로 표시 */
 export const STAT_NAMES = {
-    attack: "공격력", defense: "방어력", hp: "최대 HP", mp: "최대 MP",
+    attack: "공격력", defense: "방어력", hp: "최대 HP", cp: "최대 CP",
     crit: "치명타", evade: "회피", speed: "이동 속도", attackSpeed: "공격 속도",
-    hpRegen: "HP 회복", mpRegen: "MP 회복",
+    hpRegen: "HP 회복", cpGain: "CP 충전",
 };
-export const PERCENT_STATS = new Set(["crit", "evade", "speed", "attackSpeed"]);
+export const PERCENT_STATS = new Set(["crit", "evade", "speed", "attackSpeed", "cpGain"]);
 
 export const formatStat = (stat, value) => {
     const v = Math.round(value * 10) / 10;
@@ -29,7 +49,7 @@ const randInt = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
 /**
  * @typedef {{
  *   name: string, kind: string, icon: string, level?: number, weapon?: string,
- *   stats?: Record<string, number>, restore?: { hp?: number, mp?: number }, use?: string,
+ *   stats?: Record<string, number>, restore?: { hp?: number, cp?: number }, use?: string,
  *   price?: number, stack?: number, desc?: string,
  * }} ItemDef manifest.json 의 items.list 항목
  * @typedef {{ id: string, count?: number, grade?: string, options?: { stat: string, value: number }[] }} Item

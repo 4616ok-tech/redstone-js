@@ -1,15 +1,16 @@
 import React, { useState } from "react";
 
 import Game from "../../jewel/Game";
-import Items, { EQUIP_SLOTS, SLOT_NAMES } from "../../jewel/Items";
+import Items, { RING_SLOTS, SLOT_KINDS, slotLabel } from "../../jewel/Items";
 import TexturePreview from "./ui/HeroPreview";
 import ItemSlot, { SLOT_SIZE } from "./ui/ItemSlot";
 import { usePoll, useStore, useWindow, windowStore } from "./ui/store";
 import Window, { blurTarget, buttonStyle } from "./ui/Window";
 
 const COLUMNS = 8;
-const LEFT = ["helmet", "weapon", "gloves", "ring"];
+const LEFT = ["helmet", "weapon", "weapon2", "gloves"];
 const RIGHT = ["amulet", "armor", "belt", "boots"];
+const RINGS = Array.from({ length: RING_SLOTS }, (_, i) => `ring${i + 1}`);
 
 /** 화면에 보여줄 능력치 */
 export const STAT_ROWS = [
@@ -20,7 +21,7 @@ export const STAT_ROWS = [
     ["이동 속도", s => `${s.speed >= 0 ? "+" : ""}${Math.round(s.speed)}%`],
     ["공격 속도", s => `${s.attackSpeed >= 0 ? "+" : ""}${Math.round(s.attackSpeed)}%`],
     ["HP 회복", s => `${Math.round(s.hpRegen * 10) / 10}/초`],
-    ["MP 회복", s => `${Math.round(s.mpRegen * 10) / 10}/초`],
+    ["CP 충전", s => `+${Math.round(s.cpGain * 10) / 10}%`],
 ];
 
 const read = () => {
@@ -31,14 +32,15 @@ const read = () => {
         slots: hero.inventory.slots,
         gold: hero.inventory.gold,
         equipment: { ...hero.equipment },
+        weaponSet: hero.weaponSet,
         stats: { ...hero.stats },
         maxHp: hero.maxHp,
-        maxMp: hero.maxMp,
+        maxCp: hero.maxCp,
         preview: hero.sheet.animations.stand_down?.[0],
     };
 };
 
-/** 가방(I): 장비 8칸 + 능력치 + 가방 칸 + 골드 */
+/** 가방(I): 장비 (무기 2·반지 8 포함 16칸) + 능력치 + 가방 칸 + 골드 */
 export default function BagWindow() {
     const open = useWindow("bag");
     if (!open) return null;
@@ -66,7 +68,7 @@ const BagContent = () => {
         const [type, key] = from.split(":");
         if (type !== "bag") return;
         const item = data.slots[Number(key)];
-        if (Items.def(item?.id)?.kind === slot) actions.equip(Number(key));
+        if (Items.def(item?.id)?.kind === SLOT_KINDS[slot]) actions.equip(Number(key), slot);
         setSelected(null);
     };
     const useSelected = () => {
@@ -77,12 +79,13 @@ const BagContent = () => {
 
     const equipSlot = (slot) => {
         const item = data.equipment[slot];
-        return (
+        const activeWeapon = (slot === "weapon" && data.weaponSet === 1) || (slot === "weapon2" && data.weaponSet === 2);
+        const slotEl = (
             <ItemSlot
                 key={slot}
                 slotId={`equip-${slot}`}
                 item={item}
-                label={SLOT_NAMES[slot]}
+                label={slotLabel(slot)}
                 dim={!!item && !!hero.equipProblem(item)}
                 selected={selected?.type === "equip" && selected.slot === slot}
                 onClick={() => item && setSelected({ type: "equip", slot })}
@@ -90,6 +93,13 @@ const BagContent = () => {
                 dragData={`equip:${slot}`}
                 onDropData={dropOnEquip(slot)}
             />
+        );
+        if (!SLOT_KINDS[slot] || SLOT_KINDS[slot] !== "weapon") return slotEl;
+        // 지금 쓰는 무기 칸 표시
+        return (
+            <div key={slot} data-weapon-slot={slot} data-active={activeWeapon ? "1" : "0"} style={{ position: "relative", borderRadius: 5, boxShadow: activeWeapon ? "0 0 0 2px #ffd166" : "none" }}>
+                {slotEl}
+            </div>
         );
     };
 
@@ -116,8 +126,15 @@ const BagContent = () => {
                         </div>
                         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>{RIGHT.map(equipSlot)}</div>
                     </div>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 6 }}>
+                        <span style={{ fontSize: 11, color: "#adb5bd" }}>무기 {data.weaponSet} 사용 중</span>
+                        <button id="weapon-swap" style={{ ...buttonStyle(true, "#ffd166"), padding: "2px 8px", fontSize: 11 }} onClick={(e) => { blurTarget(e); actions.swapWeapon(); }}>무기 바꾸기 (X)</button>
+                    </div>
+                    <div id="bag-rings" style={{ display: "grid", gridTemplateColumns: `repeat(4, ${SLOT_SIZE}px)`, gap: 4, justifyContent: "space-between", marginTop: 6 }}>
+                        {RINGS.map(equipSlot)}
+                    </div>
                     <div id="bag-stats" style={{ marginTop: 10, display: "grid", gridTemplateColumns: "1fr auto", rowGap: 2, fontSize: 11 }}>
-                        <span style={{ color: "#adb5bd" }}>HP / MP</span><span>{data.maxHp} / {data.maxMp}</span>
+                        <span style={{ color: "#adb5bd" }}>HP / CP</span><span>{data.maxHp} / {data.maxCp}</span>
                         {STAT_ROWS.map(([name, fmt]) => (
                             <React.Fragment key={name}>
                                 <span style={{ color: "#adb5bd" }}>{name}</span><span>{fmt(data.stats)}</span>

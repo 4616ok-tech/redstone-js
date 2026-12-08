@@ -14,7 +14,7 @@
       "anchor": [0.5, 0.9],
       "speed": 240,
       "animationSpeed": 0.15,
-      "stats": {"hp": 120, "mp": 50, "attack": 12},
+      "stats": {"hp": 120, "attack": 12, "cp": 100},
       "weapon": "dagger",
       "startItems": ["old_dagger"],
       "basicAttack": {"type": "continuous", "shots": 3, "missile": "dagger", "speed": 900, "power": 0.45, "range": 300, "cooldown": 0.8, "hitEffect": "hit"},
@@ -23,7 +23,6 @@
         "name": "질풍",
         "spritesheet": "characters/adventurer_resonance.json",
         "color": "#8ce99a",
-        "mpDrain": 2,
         "bonus": {"attackRate": 15, "speed": 15, "attackSpeed": 15},
         "basicAttack": {
           "type": "continuous",
@@ -36,7 +35,8 @@
           "cooldown": 0.7,
           "hitEffect": "hit"
         },
-        "skills": ["gale_blades", "cyclone", "first_aid"]
+        "skills": ["gale_blades", "cyclone", "first_aid"],
+        "cpDrain": 5
       },
       "attackFps": 12,
       "triggerFrame": 1
@@ -47,7 +47,7 @@
       "anchor": [0.5, 0.9],
       "speed": 220,
       "animationSpeed": 0.15,
-      "stats": {"hp": 160, "mp": 40, "attack": 14},
+      "stats": {"hp": 160, "attack": 14, "cp": 100},
       "weapon": "sword",
       "startItems": ["practice_sword"],
       "basicAttack": {"type": "melee", "hits": 2, "power": 0.6, "range": 60, "cooldown": 0.8, "hitEffect": "hit"},
@@ -56,10 +56,10 @@
         "name": "강철",
         "spritesheet": "characters/warrior_resonance.json",
         "color": "#ff922b",
-        "mpDrain": 2,
         "bonus": {"attackRate": 20, "defense": 8},
         "basicAttack": {"type": "melee", "hits": 3, "power": 0.55, "range": 65, "cooldown": 0.8, "hitEffect": "hit"},
-        "skills": ["earth_split", "steel_whirl", "first_aid"]
+        "skills": ["earth_split", "steel_whirl", "first_aid"],
+        "cpDrain": 5
       },
       "attackFps": 12,
       "triggerFrame": 1
@@ -70,7 +70,7 @@
       "anchor": [0.5, 0.9],
       "speed": 260,
       "animationSpeed": 0.15,
-      "stats": {"hp": 100, "mp": 50, "attack": 11},
+      "stats": {"hp": 100, "attack": 11, "cp": 100},
       "weapon": "bow",
       "startItems": ["wood_bow"],
       "basicAttack": {"type": "continuous", "shots": 1, "missile": "arrow", "speed": 1100, "power": 1.0, "range": 320, "cooldown": 0.7, "hitEffect": "hit"},
@@ -79,7 +79,6 @@
         "name": "별빛",
         "spritesheet": "characters/archer_resonance.json",
         "color": "#ffd43b",
-        "mpDrain": 2,
         "bonus": {"attackRate": 15, "crit": 8},
         "basicAttack": {
           "type": "continuous",
@@ -92,7 +91,8 @@
           "cooldown": 0.7,
           "hitEffect": "hit"
         },
-        "skills": ["star_volley", "meteor_rain", "first_aid"]
+        "skills": ["star_volley", "meteor_rain", "first_aid"],
+        "cpDrain": 5
       },
       "attackFps": 12,
       "triggerFrame": 1
@@ -103,7 +103,7 @@
       "anchor": [0.5, 0.9],
       "speed": 240,
       "animationSpeed": 0.15,
-      "stats": {"hp": 110, "mp": 60, "attack": 11},
+      "stats": {"hp": 110, "attack": 11, "cp": 100},
       "weapon": "pouch",
       "startItems": ["cloth_pouch"],
       "basicAttack": {"type": "continuous", "shots": 2, "missile": "gem", "speed": 800, "power": 0.6, "range": 280, "cooldown": 0.8, "hitEffect": "hit"},
@@ -112,7 +112,6 @@
         "name": "수정",
         "spritesheet": "characters/crafter_resonance.json",
         "color": "#d0bfff",
-        "mpDrain": 2.5,
         "bonus": {"attackRate": 20, "crit": 3},
         "basicAttack": {
           "type": "continuous",
@@ -125,7 +124,8 @@
           "cooldown": 0.8,
           "hitEffect": "hit"
         },
-        "skills": ["crystal_rain", "grand_burst", "first_aid"]
+        "skills": ["crystal_rain", "grand_burst", "first_aid"],
+        "cpDrain": 6
       },
       "attackFps": 12,
       "triggerFrame": 1
@@ -168,7 +168,7 @@
   "growth": {
     "expPerLevel": 20,
     "hp": 12,
-    "mp": 5,
+    "cp": 2,
     "attack": 2
   },
   "attributes": {
@@ -177,24 +177,29 @@
       "str": {"name": "힘", "desc": "공격력 +1", "stats": {"attack": 1}},
       "vit": {"name": "체력", "desc": "최대 HP +6, 방어력 +0.5", "stats": {"hp": 6, "defense": 0.5}},
       "dex": {"name": "민첩", "desc": "치명타 +0.4%, 회피 +0.3%, 공격 속도 +0.5%", "stats": {"crit": 0.4, "evade": 0.3, "attackSpeed": 0.5}},
-      "int": {"name": "지혜", "desc": "최대 MP +4, 스킬 위력 +1%, MP 회복 +0.05/초", "stats": {"mp": 4, "skillPower": 1, "mpRegen": 0.05}}
+      "int": {"name": "지혜", "desc": "최대 CP +2, 스킬 위력 +1%, CP 충전 +1%", "stats": {"cp": 2, "skillPower": 1, "cpGain": 1}}
     }
   },
   "skillPoints": {
     "perLevel": 1,
     "maxLevel": 10,
     "powerPerLevel": 10,
-    "mpPerLevel": 5
+    "cpPerLevel": 5
   },
   "regen": {
-    "hp": 2,
-    "mp": 3
+    "hp": 2
+  },
+  "cp": {
+    "perHit": 3,
+    "perHurt": 2,
+    "resonanceMin": 30
   },
   "startGold": 20,
   "startItems": [
     ["hp_potion_s", 5],
-    ["mp_potion_s", 3]
+    ["cp_potion_s", 3]
   ],
+  "startQuickbar": ["hp_potion_s", "cp_potion_s"],
   "respawnDelay": 2.5,
   "effects": {
     "spritesheet": "effects/effects.json",
@@ -225,13 +230,13 @@
       "attack": {"min": 1, "max": 3, "perLevel": 0.3},
       "defense": {"min": 1, "max": 3, "perLevel": 0.3},
       "hp": {"min": 5, "max": 15, "perLevel": 2},
-      "mp": {"min": 4, "max": 10, "perLevel": 1.5},
+      "cp": {"min": 2, "max": 6, "perLevel": 0.6},
       "crit": {"min": 1, "max": 3},
       "evade": {"min": 1, "max": 3},
       "speed": {"min": 2, "max": 5},
       "attackSpeed": {"min": 2, "max": 5},
       "hpRegen": {"min": 1, "max": 2},
-      "mpRegen": {"min": 1, "max": 2}
+      "cpGain": {"min": 3, "max": 8}
     },
     "groups": {
       "gear_1": [
@@ -280,15 +285,15 @@
       "wood_bow": {"name": "나무 활", "kind": "weapon", "weapon": "bow", "icon": "bow_wood", "level": 1, "stats": {"attack": 3}, "price": 30},
       "hunter_bow": {"name": "사냥꾼의 활", "kind": "weapon", "weapon": "bow", "icon": "bow_hunter", "level": 6, "stats": {"attack": 9}, "price": 180},
       "crystal_bow": {"name": "수정 활", "kind": "weapon", "weapon": "bow", "icon": "bow_crystal", "level": 10, "stats": {"attack": 16, "crit": 3}, "price": 600},
-      "cloth_pouch": {"name": "천 보석 주머니", "kind": "weapon", "weapon": "pouch", "icon": "pouch_cloth", "level": 1, "stats": {"attack": 3, "mp": 5}, "price": 30},
-      "silver_pouch": {"name": "은실 보석 주머니", "kind": "weapon", "weapon": "pouch", "icon": "pouch_silver", "level": 6, "stats": {"attack": 8, "mp": 15}, "price": 180},
+      "cloth_pouch": {"name": "천 보석 주머니", "kind": "weapon", "weapon": "pouch", "icon": "pouch_cloth", "level": 1, "stats": {"attack": 3, "cp": 5}, "price": 30},
+      "silver_pouch": {"name": "은실 보석 주머니", "kind": "weapon", "weapon": "pouch", "icon": "pouch_silver", "level": 6, "stats": {"attack": 8, "cp": 10}, "price": 180},
       "crystal_pouch": {
         "name": "수정 보석 주머니",
         "kind": "weapon",
         "weapon": "pouch",
         "icon": "pouch_crystal",
         "level": 10,
-        "stats": {"attack": 15, "mp": 30},
+        "stats": {"attack": 15, "cp": 20},
         "price": 600
       },
       "cloth_hood": {"name": "천 두건", "kind": "helmet", "icon": "hood_cloth", "level": 1, "stats": {"defense": 1}, "price": 20},
@@ -305,12 +310,12 @@
       "leather_belt": {"name": "가죽 허리띠", "kind": "belt", "icon": "belt_leather", "level": 6, "stats": {"hp": 25, "defense": 1}, "price": 110},
       "copper_ring": {"name": "구리 반지", "kind": "ring", "icon": "ring_copper", "level": 3, "stats": {"attack": 1, "crit": 1}, "price": 60},
       "silver_ring": {"name": "은 반지", "kind": "ring", "icon": "ring_silver", "level": 7, "stats": {"attack": 3, "crit": 2}, "price": 200},
-      "wood_charm": {"name": "나무 부적", "kind": "amulet", "icon": "charm_wood", "level": 3, "stats": {"mp": 10, "evade": 1}, "price": 60},
-      "crystal_necklace": {"name": "수정 목걸이", "kind": "amulet", "icon": "necklace_crystal", "level": 7, "stats": {"mp": 20, "mpRegen": 1}, "price": 220},
+      "wood_charm": {"name": "나무 부적", "kind": "amulet", "icon": "charm_wood", "level": 3, "stats": {"cp": 5, "evade": 1}, "price": 60},
+      "crystal_necklace": {"name": "수정 목걸이", "kind": "amulet", "icon": "necklace_crystal", "level": 7, "stats": {"cp": 10, "cpGain": 5}, "price": 220},
       "hp_potion_s": {"name": "작은 회복 물약", "kind": "potion", "icon": "potion_hp_s", "restore": {"hp": 50}, "price": 15, "stack": 50},
       "hp_potion": {"name": "회복 물약", "kind": "potion", "icon": "potion_hp", "restore": {"hp": 150}, "price": 45, "stack": 50},
-      "mp_potion_s": {"name": "작은 마나 물약", "kind": "potion", "icon": "potion_mp_s", "restore": {"mp": 30}, "price": 15, "stack": 50},
-      "mp_potion": {"name": "마나 물약", "kind": "potion", "icon": "potion_mp", "restore": {"mp": 90}, "price": 45, "stack": 50},
+      "cp_potion_s": {"name": "작은 투지 물약", "kind": "potion", "icon": "potion_cp_s", "restore": {"cp": 30}, "price": 15, "stack": 50, "desc": "CP 를 채워 줍니다."},
+      "cp_potion": {"name": "투지 물약", "kind": "potion", "icon": "potion_cp", "restore": {"cp": 70}, "price": 45, "stack": 50, "desc": "CP 를 많이 채워 줍니다."},
       "return_scroll": {"name": "귀환 주문서", "kind": "scroll", "icon": "scroll_return", "use": "return", "price": 30, "stack": 20, "desc": "마을로 돌아갑니다."},
       "jelly_gel": {"name": "젤리 조각", "kind": "material", "icon": "gel_jelly", "price": 8, "stack": 99, "desc": "말랑말랑한 젤리 조각."},
       "crab_shell": {"name": "게 껍데기", "kind": "material", "icon": "shell_crab", "price": 16, "stack": 99, "desc": "단단한 돌껍질 게의 껍데기."},
@@ -330,9 +335,9 @@
       "power": 0.5,
       "range": 300,
       "hitEffect": "hit",
-      "mp": 6,
       "cooldown": 2.5,
-      "color": "#ffd166"
+      "color": "#ffd166",
+      "cp": 6
     },
     "shockwave": {
       "name": "충격파",
@@ -342,9 +347,9 @@
       "radius": 90,
       "range": 220,
       "shake": 3,
-      "mp": 8,
       "cooldown": 4,
-      "color": "#90e0ef"
+      "color": "#90e0ef",
+      "cp": 8
     },
     "whirl": {
       "name": "회전 베기",
@@ -354,9 +359,9 @@
       "radius": 110,
       "hitEffect": "hit",
       "shake": 3,
-      "mp": 8,
       "cooldown": 3,
-      "color": "#f4a261"
+      "color": "#f4a261",
+      "cp": 8
     },
     "shield_bash": {
       "name": "방패 밀치기",
@@ -367,9 +372,9 @@
       "knockback": 60,
       "hitEffect": "hit",
       "shake": 4,
-      "mp": 6,
       "cooldown": 4,
-      "color": "#adb5bd"
+      "color": "#adb5bd",
+      "cp": 6
     },
     "twin_arrow": {
       "name": "쌍화살",
@@ -380,9 +385,9 @@
       "power": 0.9,
       "range": 340,
       "hitEffect": "hit",
-      "mp": 5,
       "cooldown": 1.5,
-      "color": "#f4e9c1"
+      "color": "#f4e9c1",
+      "cp": 5
     },
     "arrow_shower": {
       "name": "화살 소나기",
@@ -395,9 +400,9 @@
       "duration": 1.5,
       "period": 3,
       "range": 360,
-      "mp": 12,
       "cooldown": 6,
-      "color": "#e9c46a"
+      "color": "#e9c46a",
+      "cp": 12
     },
     "gem_throw": {
       "name": "보석 던지기",
@@ -408,9 +413,9 @@
       "power": 0.7,
       "range": 320,
       "hitEffect": "hit",
-      "mp": 6,
       "cooldown": 2,
-      "color": "#4cc9f0"
+      "color": "#4cc9f0",
+      "cp": 6
     },
     "crystal_burst": {
       "name": "수정 폭발",
@@ -421,11 +426,11 @@
       "range": 300,
       "castingTime": 0.15,
       "shake": 6,
-      "mp": 14,
       "cooldown": 6,
-      "color": "#c77dff"
+      "color": "#c77dff",
+      "cp": 14
     },
-    "first_aid": {"name": "응급 처치", "type": "heal", "effect": "heal", "heal": 0.3, "mp": 15, "cooldown": 10, "color": "#80ed99"},
+    "first_aid": {"name": "응급 처치", "type": "heal", "effect": "heal", "heal": 0.3, "cooldown": 10, "color": "#80ed99", "cp": 15},
     "gale_blades": {
       "name": "질풍 칼날",
       "type": "continuous",
@@ -435,9 +440,9 @@
       "speed": 1100,
       "power": 0.5,
       "range": 320,
-      "mp": 8,
       "cooldown": 2.5,
-      "color": "#8ce99a"
+      "color": "#8ce99a",
+      "cp": 8
     },
     "cyclone": {
       "name": "회오리",
@@ -448,9 +453,9 @@
       "power": 1.6,
       "radius": 130,
       "shake": 3,
-      "mp": 10,
       "cooldown": 4,
-      "color": "#8ce99a"
+      "color": "#8ce99a",
+      "cp": 10
     },
     "earth_split": {
       "name": "대지 가르기",
@@ -462,9 +467,9 @@
       "radius": 120,
       "range": 180,
       "shake": 6,
-      "mp": 10,
       "cooldown": 4,
-      "color": "#ff922b"
+      "color": "#ff922b",
+      "cp": 10
     },
     "steel_whirl": {
       "name": "강철 회전",
@@ -475,9 +480,9 @@
       "radius": 120,
       "knockback": 40,
       "shake": 4,
-      "mp": 12,
       "cooldown": 4,
-      "color": "#ff922b"
+      "color": "#ff922b",
+      "cp": 12
     },
     "star_volley": {
       "name": "별빛 화살",
@@ -488,9 +493,9 @@
       "speed": 1200,
       "power": 0.8,
       "range": 360,
-      "mp": 8,
       "cooldown": 2.5,
-      "color": "#ffd43b"
+      "color": "#ffd43b",
+      "cp": 8
     },
     "meteor_rain": {
       "name": "유성우",
@@ -504,9 +509,9 @@
       "duration": 2,
       "period": 2,
       "range": 380,
-      "mp": 16,
       "cooldown": 7,
-      "color": "#ffd43b"
+      "color": "#ffd43b",
+      "cp": 16
     },
     "crystal_rain": {
       "name": "수정 비",
@@ -520,9 +525,9 @@
       "duration": 1.5,
       "period": 4,
       "range": 320,
-      "mp": 14,
       "cooldown": 6,
-      "color": "#d0bfff"
+      "color": "#d0bfff",
+      "cp": 14
     },
     "grand_burst": {
       "name": "대폭발",
@@ -535,9 +540,9 @@
       "range": 320,
       "castingTime": 0.25,
       "shake": 8,
-      "mp": 20,
       "cooldown": 8,
-      "color": "#d0bfff"
+      "color": "#d0bfff",
+      "cp": 20
     }
   },
   "monsters": {
@@ -574,7 +579,7 @@
       "drops": [
         {"item": "crab_shell", "chance": 0.5},
         {"item": "hp_potion_s", "chance": 0.1},
-        {"item": "mp_potion_s", "chance": 0.05},
+        {"item": "cp_potion_s", "chance": 0.05},
         {"group": "gear_1", "chance": 0.08},
         {"group": "gear_2", "chance": 0.02}
       ]
@@ -596,7 +601,7 @@
       "gold": [2, 6],
       "drops": [
         {"item": "bat_wing", "chance": 0.5},
-        {"item": "mp_potion_s", "chance": 0.1},
+        {"item": "cp_potion_s", "chance": 0.1},
         {"group": "gear_1", "chance": 0.07},
         {"group": "gear_2", "chance": 0.02}
       ]
@@ -618,7 +623,7 @@
       "drops": [
         {"item": "mushroom_cap", "chance": 0.5},
         {"item": "hp_potion", "chance": 0.06},
-        {"item": "mp_potion_s", "chance": 0.1},
+        {"item": "cp_potion_s", "chance": 0.1},
         {"group": "gear_2", "chance": 0.06}
       ]
     },
@@ -675,7 +680,7 @@
       "spritesheet": "characters/npc_merchant.json",
       "facing": "down",
       "greeting": ["필요한 건 다 있어요! 물약 사 가세요."],
-      "shop": ["hp_potion_s", "hp_potion", "mp_potion_s", "mp_potion", "return_scroll"],
+      "shop": ["hp_potion_s", "hp_potion", "cp_potion_s", "cp_potion", "return_scroll"],
       "quests": ["q_wing", "q_mushroom"]
     },
     "smith": {
@@ -730,7 +735,7 @@
       "desc": "박쥐 날개로 약을 만들어요. 여섯 장만 구해 주세요!",
       "done": "딱 좋네요! 약을 넉넉히 드릴게요.",
       "goal": {"type": "collect", "target": "bat_wing", "count": 6},
-      "reward": {"exp": 80, "gold": 80, "items": [["mp_potion", 5]]}
+      "reward": {"exp": 80, "gold": 80, "items": [["cp_potion", 5]]}
     },
     "q_wolf": {
       "name": "숲의 늑대",
