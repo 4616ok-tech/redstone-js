@@ -16,6 +16,6 @@
 |---|---|---|---|
 | `public/resources/tiles/meadow-tiles.png` | `scripts/gen-placeholders.mjs`로 생성 | 이 저장소와 같음 | 임시 |
 | `public/resources/objects/*.png` | `scripts/gen-placeholders.mjs`로 생성 | 이 저장소와 같음 | 임시 |
-| `public/resources/characters/hero.png`, `hero.json` | `scripts/gen-placeholders.mjs`로 생성 | 이 저장소와 같음 | 임시 |
+| `public/resources/characters/*.png`, `*.json` (직업 4종) | `scripts/gen-placeholders.mjs`로 생성 | 이 저장소와 같음 | 임시 |
 | `public/resources/maps/meadow.tmj` | `scripts/gen-placeholders.mjs`로 생성 | 이 저장소와 같음 | 임시 |
 | `public/favicon.png` | `scripts/gen-placeholders.mjs`로 생성 | 이 저장소와 같음 | 임시 |

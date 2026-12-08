@@ -4,7 +4,7 @@
  *
  * 실행:  node scripts/gen-placeholders.mjs
  *
- * public/resources/ 아래의 타일셋·맵·오브젝트·주인공 이미지와 public/favicon.png 를
+ * public/resources/ 아래의 타일셋·맵·오브젝트·직업별 주인공 이미지와 public/favicon.png 를
  * 코드로 그려서 덮어씁니다. 외부 라이브러리 없이 Node.js 기본 모듈만 사용합니다.
  * 직접 만든 리소스로 교체한 파일이 있다면, 이 스크립트를 다시 실행하면 덮어써지니 주의하세요.
  * 자세한 교체 방법은 docs/RESOURCES.md 를 참고하세요.
@@ -301,8 +301,9 @@ const drawGem = (palette) => {
     return c;
 };
 
-// ---------------------------------------------------------------- 주인공 (모험가)
-// 보라색 고깔모자에 파란 보석을 단 모험가. 8방향 x (서기 1프레임 + 달리기 4프레임)
+// ---------------------------------------------------------------- 주인공 (직업별)
+// 직업마다 옷 색, 머리 장식, 등에 멘 물건이 다릅니다.
+// 8방향 x (서기 1프레임 + 달리기 4프레임)
 const HERO_W = 48;
 const HERO_H = 64;
 export const HERO_DIRECTIONS = ["down", "down-left", "left", "up-left", "up", "up-right", "right", "down-right"];
@@ -314,21 +315,74 @@ const FACING = {
 const RUN_SWING = [1, 0, -1, 0];
 const RUN_BOB = [0, 1, 0, 1];
 
-const drawHero = (dir, swing, bob) => {
+export const OUTFITS = {
+    adventurer: {
+        tunic: "#2f6db5", sleeve: "#24548c", pants: "#3d2b1f", boot: "#5a3a22", belt: "#6b4423",
+        hair: "#5b3a29", head: "wizardHat", back: "pack",
+    },
+    warrior: {
+        tunic: "#a83232", sleeve: "#7e2424", pants: "#3a3a44", boot: "#4a4a52", belt: "#4a3a2a",
+        hair: "#3b2a20", head: "helmet", back: "shield",
+    },
+    archer: {
+        tunic: "#5d7f3a", sleeve: "#4a6a2c", pants: "#4a3a28", boot: "#6b4a2a", belt: "#6b4423",
+        hair: "#3f6e3a", head: "hood", back: "quiver",
+    },
+    crafter: {
+        tunic: "#d9d4c7", sleeve: "#bdb6a6", pants: "#4a3f35", boot: "#3e342b", belt: null,
+        hair: "#2e2a24", head: "bandana", back: "pickaxe", apron: "#7a5230",
+    },
+};
+
+const WOOD = hex("#8b5a2b");
+const STEEL = hex("#a8b0b8");
+const STEEL_DARK = hex("#6c757d");
+const GOLD = hex("#e9c46a");
+
+/** 등에 멘 물건. narrow: 옆에서 볼 때(폭이 좁게 보임) */
+const drawBackItem = (c, kind, x, y, OUT, narrow) => {
+    if (kind === "pack") {
+        const w = narrow ? 10 : 14;
+        c.oRect(x - w / 2, y - 6, w, 12, WOOD, OUT);
+        c.rect(x - w / 2, y - 6, w, 3, shade(WOOD, 1.2));
+    }
+    else if (kind === "shield") {
+        c.oEllipse(x, y, narrow ? 5 : 7, 8, WOOD, OUT);
+        c.ellipse(x, y, narrow ? 3.5 : 5, 6, STEEL);
+        c.ellipse(x, y, 1.6, 1.6, GOLD);
+    }
+    else if (kind === "quiver") {
+        c.oRect(x - 3, y - 12, 6, 18, hex("#7a4a26"), OUT);
+        c.rect(x - 3, y - 16, 2, 4, hex("#ffffff"));
+        c.rect(x - 1, y - 17, 2, 5, hex("#d94848"));
+        c.rect(x + 1, y - 16, 2, 4, hex("#ffffff"));
+    }
+    else if (kind === "pickaxe") {
+        c.oRect(x - 1, y - 12, 3, 22, WOOD, OUT);
+        c.oPoly([[x - 9, y - 13], [x, y - 16], [x + 9, y - 13], [x + 6, y - 10], [x, y - 12], [x - 6, y - 10]], STEEL_DARK, OUT);
+    }
+};
+
+const drawHero = (outfit, dir, swing, bob) => {
     const c = new Canvas(HERO_W, HERO_H);
     const [fx, fy] = FACING[dir];
     const OUT = hex("#2a1f1a");
-    const SKIN = hex("#f2c79b"), HAIR = hex("#5b3a29");
-    const TUNIC = hex("#2f6db5"), SLEEVE = hex("#24548c");
-    const PANTS = hex("#3d2b1f"), BOOT = hex("#5a3a22");
-    const BELT = hex("#6b4423"), GOLD = hex("#e9c46a"), PACK = hex("#8b5a2b");
-    const HAT = hex("#6a3d9a"), HAT_DARK = hex("#4e2c73"), GEM = hex("#4cc9f0");
+    const SKIN = hex("#f2c79b");
+    const HAIR = hex(outfit.hair);
+    const TUNIC = hex(outfit.tunic), SLEEVE = hex(outfit.sleeve);
+    const PANTS = hex(outfit.pants), BOOT = hex(outfit.boot);
     const side = Math.abs(fx) > 0.9;
+    const away = fy < -0.3;               // 등을 보임
+    const sideways = !away && fy < 0.3;   // 옆모습
+    const toward = fy >= 0.3;             // 얼굴을 보임
 
     c.ellipse(24, 57, 13, 4.5, [0, 0, 0, 0.33]);
 
-    // 옆을 볼 때는 등 뒤로 가방이 살짝 보임
-    if (fy < 0.3 && fy >= -0.3) c.oRect(24 - fx * 10 - 5, 33 - bob, 10, 12, PACK, OUT);
+    // 등에 멘 물건 (몸 뒤쪽)
+    if (sideways) drawBackItem(c, outfit.back, 24 - fx * 10, 39 - bob, OUT, true);
+    else if (toward && (outfit.back === "quiver" || outfit.back === "pickaxe")) {
+        drawBackItem(c, outfit.back, 24 + (fx > 0.1 ? -12 : 12), 37 - bob, OUT, false);
+    }
 
     // 다리
     if (side) {
@@ -347,8 +401,15 @@ const drawHero = (dir, swing, bob) => {
 
     // 몸통
     c.oEllipse(24, 39 - bob, 11, 10, TUNIC, OUT);
-    c.rect(14, 42 - bob, 20, 3, BELT);
-    if (fy >= -0.3) c.rect(23 + fx * 7, 42 - bob, 3, 3, GOLD);
+    if (outfit.apron && !away) {
+        const ax = 24 + fx * 5, w = side ? 8 : 14;
+        c.poly([[ax - w / 2, 36 - bob], [ax + w / 2, 36 - bob], [ax + w / 2 + 1, 48 - bob], [ax - w / 2 - 1, 48 - bob]], hex(outfit.apron));
+        c.rect(ax - w / 2, 36 - bob, w, 1, shade(hex(outfit.apron), 0.75));
+    }
+    if (outfit.belt) {
+        c.rect(14, 42 - bob, 20, 3, hex(outfit.belt));
+        if (!away) c.rect(23 + fx * 7, 42 - bob, 3, 3, GOLD);
+    }
 
     // 팔
     if (side) {
@@ -363,14 +424,12 @@ const drawHero = (dir, swing, bob) => {
         }
     }
 
-    // 뒤를 볼 때는 가방이 몸 앞(화면 쪽)에 보임
-    if (fy < -0.3) {
-        c.oRect(17 - fx * 3, 32 - bob, 14, 12, PACK, OUT);
-        c.rect(17 - fx * 3, 32 - bob, 14, 3, shade(PACK, 1.2));
-    }
+    // 등을 보일 때는 등에 멘 물건이 화면 쪽에 보임
+    if (away) drawBackItem(c, outfit.back, 24 - fx * 3, 38 - bob, OUT, false);
 
     // 머리: 구 표면의 법선으로 얼굴/머리카락 영역을 정함
     const hx = 24, hy = 21 - bob, r = 11;
+    if (outfit.head === "hood") c.oEllipse(hx, hy + 1, r + 2, r + 2, HAIR, OUT);
     c.ellipse(hx, hy, r + 1, r + 1, OUT);
     for (let y = Math.floor(hy - r); y <= Math.ceil(hy + r); y++)
         for (let x = Math.floor(hx - r); x <= Math.ceil(hx + r); x++) {
@@ -381,26 +440,60 @@ const drawHero = (dir, swing, bob) => {
             c.blend(x, y, face ? SKIN : HAIR);
         }
 
-    // 눈
+    // 눈 위치 (보이는 눈만)
+    const eyes = [];
     for (const s of [-0.38, 0.38]) {
         let ex = fx * 0.92 + fy * s, ey = -0.1, ez = fy * 0.92 - fx * s;
         const len = Math.hypot(ex, ey, ez);
         ex /= len; ey /= len; ez /= len;
-        if (ez > 0.15) c.rect(Math.round(hx + ex * r * 0.9) - 1, Math.round(hy - ey * r * 0.9), 2, 3, hex("#2b1d16"));
+        if (ez > 0.15) eyes.push([Math.round(hx + ex * r * 0.9), Math.round(hy - ey * r * 0.9)]);
     }
 
-    // 고깔모자 + 보석
-    c.oPoly([[hx - 9, hy - 7], [hx + 9, hy - 7], [hx - fx * 7, hy - 25 - fy * 2]], HAT, OUT);
-    c.oEllipse(hx, hy - 7, 13, 3.5, HAT_DARK, OUT);
-    if (fy > -0.4) {
-        const gx = hx + fx * 4, gy = hy - 13 + fy;
-        c.oPoly([[gx, gy - 3], [gx + 3, gy], [gx, gy + 3], [gx - 3, gy]], GEM, OUT);
-        c.blend(gx - 1, gy - 1, hex("#ffffff"));
+    // 머리 장식
+    if (outfit.head === "helmet") {
+        for (const [rad, color] of [[r + 2.5, OUT], [r + 1.5, STEEL]])
+            for (let y = Math.floor(hy - rad); y < hy + 1; y++)
+                for (let x = Math.floor(hx - rad); x <= Math.ceil(hx + rad); x++) {
+                    const dx = x + 0.5 - hx, dy = y + 0.5 - hy;
+                    if (dx * dx + dy * dy > rad * rad) continue;
+                    c.blend(x, y, color === STEEL && dx < -2 && dy < -5 ? shade(STEEL, 1.15) : color);
+                }
+        c.rect(hx - r - 1, hy - 1, 2 * r + 3, 2, STEEL_DARK);
+        c.oPoly([[hx - 2, hy - r - 1], [hx + 2, hy - r - 1], [hx - fx * 9, hy - r - 9 - fy * 2]], hex("#d94848"), OUT);
+    }
+    else if (outfit.head === "hood") {
+        c.oPoly([[hx - 4, hy - r + 1], [hx + 4, hy - r + 1], [hx - fx * 6, hy - r - 6]], HAIR, OUT);
+    }
+    else if (outfit.head === "bandana") {
+        const BAND = hex("#e07a2f");
+        for (let y = Math.floor(hy - r); y <= hy; y++)
+            for (let x = Math.floor(hx - r); x <= Math.ceil(hx + r); x++) {
+                const u = (x + 0.5 - hx) / r, v = (y + 0.5 - hy) / r;
+                if (u * u + v * v <= 1 && v > -0.66 && v < -0.4) c.blend(x, y, BAND);
+            }
+        if (!toward) c.oRect(hx - fx * 10 - 1, hy - 6, 3, 5, BAND, OUT);
+    }
+
+    for (const [ex, ey] of eyes) c.rect(ex - 1, ey, 2, 3, hex("#2b1d16"));
+
+    if (outfit.head === "bandana") {
+        for (const [ex, ey] of eyes) c.oEllipse(ex, ey - 6, 2.2, 2.2, hex("#7fdbff"), OUT);
+    }
+    else if (outfit.head === "wizardHat") {
+        const HAT = hex("#6a3d9a"), HAT_DARK = hex("#4e2c73"), GEM = hex("#4cc9f0");
+        c.oPoly([[hx - 9, hy - 7], [hx + 9, hy - 7], [hx - fx * 7, hy - 25 - fy * 2]], HAT, OUT);
+        c.oEllipse(hx, hy - 7, 13, 3.5, HAT_DARK, OUT);
+        if (fy > -0.4) {
+            const gx = hx + fx * 4, gy = hy - 13 + fy;
+            c.oPoly([[gx, gy - 3], [gx + 3, gy], [gx, gy + 3], [gx - 3, gy]], GEM, OUT);
+            c.blend(gx - 1, gy - 1, hex("#ffffff"));
+        }
     }
     return c;
 };
 
-const makeHeroSheet = () => {
+const makeHeroSheet = (key) => {
+    const outfit = OUTFITS[key];
     const cols = 1 + RUN_SWING.length;
     const sheet = new Canvas(cols * HERO_W, HERO_DIRECTIONS.length * HERO_H);
     const frames = {};
@@ -417,18 +510,18 @@ const makeHeroSheet = () => {
     };
 
     HERO_DIRECTIONS.forEach((dir, row) => {
-        sheet.blit(drawHero(dir, 0, 0), 0, row * HERO_H);
-        animations[`stand_${dir}`] = [addFrame(`hero_${dir}_stand`, 0, row)];
+        sheet.blit(drawHero(outfit, dir, 0, 0), 0, row * HERO_H);
+        animations[`stand_${dir}`] = [addFrame(`${key}_${dir}_stand`, 0, row)];
         animations[`run_${dir}`] = RUN_SWING.map((swing, i) => {
-            sheet.blit(drawHero(dir, swing, RUN_BOB[i]), (i + 1) * HERO_W, row * HERO_H);
-            return addFrame(`hero_${dir}_run${i}`, i + 1, row);
+            sheet.blit(drawHero(outfit, dir, swing, RUN_BOB[i]), (i + 1) * HERO_W, row * HERO_H);
+            return addFrame(`${key}_${dir}_run${i}`, i + 1, row);
         });
     });
 
     const json = {
         frames,
         animations,
-        meta: { image: "hero.png", format: "RGBA8888", size: { w: sheet.w, h: sheet.h }, scale: "1" },
+        meta: { image: `${key}.png`, format: "RGBA8888", size: { w: sheet.w, h: sheet.h }, scale: "1" },
     };
     return { sheet, json };
 };
@@ -617,9 +710,11 @@ const main = () => {
     write("objects/gem_rose.png", drawGem(GEM_PALETTES.rose).png());
     write("objects/gem_green.png", drawGem(GEM_PALETTES.green).png());
 
-    const hero = makeHeroSheet();
-    write("characters/hero.png", hero.sheet.png());
-    write("characters/hero.json", JSON.stringify(hero.json, null, 2) + "\n");
+    for (const key of Object.keys(OUTFITS)) {
+        const hero = makeHeroSheet(key);
+        write(`characters/${key}.png`, hero.sheet.png());
+        write(`characters/${key}.json`, JSON.stringify(hero.json, null, 2) + "\n");
+    }
 
     write("maps/meadow.tmj", JSON.stringify(makeMap()) + "\n");
 

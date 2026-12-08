@@ -22,37 +22,63 @@ const KEYS = {
 };
 
 /**
+ * @typedef {{ name?: string, spritesheet: string, anchor?: [number, number], speed?: number, animationSpeed?: number }} JobDef manifest.json 의 jobs 항목
+ * @typedef {{ key: string, def: JobDef, sheet: PIXI.Spritesheet }} Job
+ */
+
+const ACTIONS = ["stand", "run"];
+
+/**
  * 주인공. 스프라이트시트의 애니메이션 이름은 `<동작>_<방향>` 규칙을 따릅니다.
  * 동작: stand(서 있기), run(달리기) / 방향: DIRECTIONS
+ * 직업(Job)마다 스프라이트시트·이동 속도가 다르고, setJob() 으로 바꿀 수 있습니다.
  */
 export default class Hero {
     /**
-     * @param {{ spritesheet: string, anchor?: [number, number], speed?: number, animationSpeed?: number }} def manifest.json 의 hero
+     * 직업 하나의 스프라이트시트를 불러오고, 필요한 애니메이션 16개가 모두 있는지 확인합니다.
+     * @param {string} key
+     * @param {JobDef} def
+     * @returns {Promise<Job>}
      */
-    static async load(def) {
+    static async loadJob(key, def) {
         if (!def?.spritesheet) {
-            throw new Error("manifest.json 에 hero.spritesheet 가 없습니다.");
+            throw new Error(`manifest.json 의 jobs.${key} 에 spritesheet 가 없습니다.`);
         }
         const sheet = await ResourceManager.loadSpritesheet(ResourceManager.url(def.spritesheet));
-        return new Hero(def, sheet);
+        const missing = ACTIONS.flatMap(action => DIRECTIONS.map(dir => `${action}_${dir}`))
+            .filter(name => !sheet.animations[name]?.length);
+        if (missing.length) {
+            throw new Error(`직업 "${def.name || key}" 스프라이트시트에 애니메이션이 없습니다: ${missing.join(", ")}`);
+        }
+        return { key, def, sheet };
     }
 
-    /**
-     * @param {any} def
-     * @param {PIXI.Spritesheet} sheet
-     */
-    constructor(def, sheet) {
-        this.sheet = sheet;
-        this.speed = def.speed ?? 240; // 초당 픽셀
+    /** @param {Job} job */
+    constructor(job) {
         this.action = "stand";
         this.direction = "down";
         this.x = 0;
         this.y = 0;
+        this.sprite = new PIXI.AnimatedSprite([PIXI.Texture.EMPTY]);
+        this.setJob(job);
+    }
 
-        this.sprite = new PIXI.AnimatedSprite(this.getFrames(this.action, this.direction));
-        const [ax, ay] = def.anchor || [0.5, 1];
+    get jobKey() {
+        return this.job?.key;
+    }
+
+    /**
+     * 직업 바꾸기. 위치·방향·동작은 그대로 유지합니다.
+     * @param {Job} job
+     */
+    setJob(job) {
+        this.job = job;
+        this.sheet = job.sheet;
+        this.speed = job.def.speed ?? 240; // 초당 픽셀
+        const [ax, ay] = job.def.anchor || [0.5, 1];
         this.sprite.anchor.set(ax, ay);
-        this.sprite.animationSpeed = def.animationSpeed ?? 0.15;
+        this.sprite.animationSpeed = job.def.animationSpeed ?? 0.15;
+        this.sprite.textures = this.getFrames(this.action, this.direction);
         this.sprite.play();
     }
 

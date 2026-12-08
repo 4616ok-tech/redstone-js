@@ -4,11 +4,36 @@
   "maps": {
     "meadow": "maps/meadow.tmj"
   },
-  "hero": {
-    "spritesheet": "characters/hero.json",
-    "anchor": [0.5, 0.9],
-    "speed": 240,
-    "animationSpeed": 0.15
+  "defaultJob": "adventurer",
+  "jobs": {
+    "adventurer": {
+      "name": "모험가",
+      "spritesheet": "characters/adventurer.json",
+      "anchor": [0.5, 0.9],
+      "speed": 240,
+      "animationSpeed": 0.15
+    },
+    "warrior": {
+      "name": "전사",
+      "spritesheet": "characters/warrior.json",
+      "anchor": [0.5, 0.9],
+      "speed": 220,
+      "animationSpeed": 0.15
+    },
+    "archer": {
+      "name": "궁수",
+      "spritesheet": "characters/archer.json",
+      "anchor": [0.5, 0.9],
+      "speed": 260,
+      "animationSpeed": 0.15
+    },
+    "crafter": {
+      "name": "세공사",
+      "spritesheet": "characters/crafter.json",
+      "anchor": [0.5, 0.9],
+      "speed": 240,
+      "animationSpeed": 0.15
+    }
   },
   "objects": {
     "tree": { "image": "objects/tree.png", "anchor": [0.5, 0.94], "blocking": true },

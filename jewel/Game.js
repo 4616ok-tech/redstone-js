@@ -9,6 +9,9 @@ import ResourceManager from "./ResourceManager";
 /** 엔진 원작자 표기 (화면 오른쪽 아래 LostMyCode) */
 const ENGINE_REPOSITORY_URL = "https://github.com/LostMyCode/redstone-js";
 
+/** 마지막으로 고른 직업을 저장하는 브라우저 저장소 키 */
+const JOB_STORAGE_KEY = "jewel_job";
+
 /**
  * 보석 이야기 진입점.
  * 렌더러/티커/카메라 구성은 기존 엔진(game/MainCanvas.js)과 같은 방식입니다.
@@ -19,6 +22,8 @@ class Game {
     map = null;
     /** @type {Hero} */
     hero = null;
+    /** @type {Record<string, import("./Hero").Job>} */
+    jobs = {};
 
     async init() {
         this.canvas = document.getElementById("canvas");
@@ -47,11 +52,13 @@ class Game {
             updateDisplayLog("loading-status", "맵을 불러오는 중…");
             await this.enterMap(manifest.startMap);
 
-            updateDisplayLog("loading-status", "주인공을 불러오는 중…");
-            this.hero = await Hero.load(manifest.hero);
+            updateDisplayLog("loading-status", "직업을 불러오는 중…");
+            await this.loadJobs(manifest);
+            this.hero = new Hero(this.jobs[this.pickStartJob(manifest)]);
             const spawn = this.map.spawnPoint;
             this.hero.setPosition(spawn.x, spawn.y);
             this.map.entityLayer.addChild(this.hero.sprite);
+            this.showJob();
 
             updateDisplayLog("loading-status", null);
         } catch (e) {
@@ -66,6 +73,57 @@ class Game {
         this.ticker.add(this.tick);
         this.ticker.start();
         this.ready = true;
+        window.dispatchEvent(new CustomEvent("jewel:ready"));
+    }
+
+    /** manifest.json 의 jobs 를 모두 미리 불러옴 (직업을 바꿀 때 바로 바뀌도록) */
+    async loadJobs(manifest) {
+        const defs = manifest.jobs;
+        if (!defs || !Object.keys(defs).length) {
+            throw new Error("manifest.json 에 jobs 가 없습니다.");
+        }
+        const jobs = await Promise.all(Object.entries(defs).map(([key, def]) => Hero.loadJob(key, def)));
+        jobs.forEach(job => { this.jobs[job.key] = job; });
+    }
+
+    /** 저장된 직업 → manifest 의 defaultJob → 목록의 첫 번째 */
+    pickStartJob(manifest) {
+        let saved = null;
+        try {
+            saved = localStorage.getItem(JOB_STORAGE_KEY);
+        } catch (e) { }
+        if (saved && this.jobs[saved]) return saved;
+        if (manifest.defaultJob && this.jobs[manifest.defaultJob]) return manifest.defaultJob;
+        return Object.keys(this.jobs)[0];
+    }
+
+    /**
+     * 직업 바꾸기
+     * @param {string} key manifest.json 의 jobs 이름
+     */
+    changeJob(key) {
+        const job = this.jobs[key];
+        if (!job || !this.hero || key === this.hero.jobKey) return;
+        this.hero.setJob(job);
+        try {
+            localStorage.setItem(JOB_STORAGE_KEY, key);
+        } catch (e) { }
+        this.showJob();
+        window.dispatchEvent(new CustomEvent("jewel:jobChange", { detail: key }));
+    }
+
+    /** 직업 목록 (화면의 직업 변경 패널용) */
+    getJobs() {
+        return Object.values(this.jobs).map(job => ({
+            key: job.key,
+            name: job.def.name || job.key,
+            preview: job.sheet.animations.stand_down[0],
+        }));
+    }
+
+    showJob() {
+        const job = this.hero.job;
+        updateDisplayLog("job", `직업: ${job.def.name || job.key}`);
     }
 
     /** @param {string} key manifest.json 의 maps 이름 */
