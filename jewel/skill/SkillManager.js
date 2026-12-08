@@ -43,8 +43,8 @@ export default class SkillManager {
         }));
     }
 
-    /** 원작 코드의 castSpecialMissile: (x, y) 에서 대상에게 날아가는 투사체 */
-    castSpecialMissile(caster, target, x, y, skill, damage) {
+    /** 원작 코드의 castSpecialMissile: (x, y) 에서 대상에게 날아가는 투사체 (token: 시전 하나의 CP 획득 기록) */
+    castSpecialMissile(caster, target, x, y, skill, damage, token = null) {
         return this.add(new ActiveSkill(this, {
             type: "missile",
             skill,
@@ -55,6 +55,7 @@ export default class SkillManager {
             tx: target.x,
             ty: target.bodyY,
             damage,
+            token,
         }));
     }
 

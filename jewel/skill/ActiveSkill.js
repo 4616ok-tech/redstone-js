@@ -28,10 +28,10 @@ export default class ActiveSkill {
      * @param {{
      *   type: string, skill: object, caster?: import("../Hero").default | null,
      *   target?: import("../Monster").default | null, x?: number, y?: number, tx?: number, ty?: number,
-     *   damage?: number,
-     * }} options
+     *   damage?: number, token?: { cpGained: boolean } | null,
+     * }} options token: 한 번 시전에 하나 (CP 버는 스킬이 처음 맞힐 때 한 번만 CP 를 얻도록). 투사체는 시전의 것을 받음
      */
-    constructor(manager, { type, skill, caster = null, target = null, x = 0, y = 0, tx = 0, ty = 0, damage = 0 }) {
+    constructor(manager, { type, skill, caster = null, target = null, x = 0, y = 0, tx = 0, ty = 0, damage = 0, token = null }) {
         this.manager = manager;
         this.type = type;
         this.skill = skill;
@@ -40,6 +40,7 @@ export default class ActiveSkill {
         this.pos = { x, y };
         this.posTarget = { x: tx, y: ty };
         this.damage = damage;
+        this.token = token || { cpGained: false };
         this.waitTrigger = true;
         this.done = false;
     }
@@ -144,7 +145,7 @@ export default class ActiveSkill {
         const gliderAngle1 = angle + Math.PI / 2;
         const gliderAngle2 = angle - Math.PI / 2;
         const x = caster.x, y = caster.y;
-        const cast = (px, py) => this.manager.castSpecialMissile(caster, target, px, py - casterArrowHeight, skill, this.combat.rollDamage(skill.power ?? 1, skill));
+        const cast = (px, py) => this.manager.castSpecialMissile(caster, target, px, py - casterArrowHeight, skill, this.combat.rollDamage(skill.power ?? 1, skill), this.token);
 
         if (shotCount % 2 === 1) {
             shotCount--;
@@ -206,6 +207,7 @@ export default class ActiveSkill {
                     knockback: this.skill.knockback,
                     from: this.caster,
                     skill: this.skill,
+                    token: this.token,
                 });
             }
             this.destroySprite();
@@ -262,6 +264,7 @@ export default class ActiveSkill {
                 knockback: def.knockback,
                 from: { x, y },
                 skill: def,
+                token: this.token,
                 // 낙하 타격(rain)은 치명타여도 멈추지 않음
                 hitStop: this.type !== "rain",
             });
@@ -339,6 +342,7 @@ export default class ActiveSkill {
                     knockback: i === hits - 1 ? skill.knockback : 0,
                     from: caster,
                     skill,
+                    token: this.token,
                 });
             });
         }
@@ -353,6 +357,7 @@ export default class ActiveSkill {
             knockback: skill.knockback,
             from: caster,
             skill,
+            token: this.token,
         });
     }
 

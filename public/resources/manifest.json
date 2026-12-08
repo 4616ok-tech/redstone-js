@@ -18,14 +18,14 @@
       "weapon": "spear",
       "startItems": ["squire_spear"],
       "basicAttack": {"type": "melee", "hits": 1, "power": 1.15, "range": 85, "cooldown": 0.85, "hitEffect": "hit"},
-      "skills": ["charge_thrust", "spear_sweep", "guard_stance", "first_aid"],
+      "skills": ["charge_thrust", "spear_sweep", "guard_stance", "first_aid", "rally_thrust"],
       "resonance": {
         "name": "서약",
         "spritesheet": "characters/squire_resonance.json",
         "color": "#ffe066",
         "bonus": {"attackRate": 15, "defense": 10, "hp": 30},
         "basicAttack": {"type": "melee", "hits": 2, "power": 0.7, "range": 95, "cooldown": 0.85, "hitEffect": "hit"},
-        "skills": ["light_lance", "oath_judgment", "oath_wall", "first_aid"],
+        "skills": ["light_lance", "oath_judgment", "oath_wall", "first_aid", "rally_thrust"],
         "cpDrain": 5
       },
       "attackFps": 12,
@@ -41,7 +41,7 @@
       "weapon": "dagger",
       "startItems": ["old_dagger"],
       "basicAttack": {"type": "continuous", "shots": 3, "missile": "dagger", "speed": 900, "power": 0.45, "range": 300, "cooldown": 0.8, "hitEffect": "hit"},
-      "skills": ["fan_throw", "shockwave", "first_aid"],
+      "skills": ["fan_throw", "shockwave", "first_aid", "quick_toss"],
       "resonance": {
         "name": "질풍",
         "spritesheet": "characters/adventurer_resonance.json",
@@ -58,7 +58,7 @@
           "cooldown": 0.7,
           "hitEffect": "hit"
         },
-        "skills": ["gale_blades", "cyclone", "first_aid"],
+        "skills": ["gale_blades", "cyclone", "first_aid", "quick_toss"],
         "cpDrain": 5
       },
       "attackFps": 12,
@@ -74,14 +74,14 @@
       "weapon": "sword",
       "startItems": ["practice_sword"],
       "basicAttack": {"type": "melee", "hits": 2, "power": 0.6, "range": 60, "cooldown": 0.8, "hitEffect": "hit"},
-      "skills": ["whirl", "shield_bash", "first_aid"],
+      "skills": ["whirl", "shield_bash", "first_aid", "spirit_cut"],
       "resonance": {
         "name": "강철",
         "spritesheet": "characters/warrior_resonance.json",
         "color": "#ff922b",
         "bonus": {"attackRate": 20, "defense": 8},
         "basicAttack": {"type": "melee", "hits": 3, "power": 0.55, "range": 65, "cooldown": 0.8, "hitEffect": "hit"},
-        "skills": ["earth_split", "steel_whirl", "first_aid"],
+        "skills": ["earth_split", "steel_whirl", "first_aid", "spirit_cut"],
         "cpDrain": 5
       },
       "attackFps": 12,
@@ -97,7 +97,7 @@
       "weapon": "bow",
       "startItems": ["wood_bow"],
       "basicAttack": {"type": "continuous", "shots": 1, "missile": "arrow", "speed": 1100, "power": 1.0, "range": 320, "cooldown": 0.7, "hitEffect": "hit"},
-      "skills": ["twin_arrow", "arrow_shower", "first_aid"],
+      "skills": ["twin_arrow", "arrow_shower", "first_aid", "focus_shot"],
       "resonance": {
         "name": "별빛",
         "spritesheet": "characters/archer_resonance.json",
@@ -114,7 +114,7 @@
           "cooldown": 0.7,
           "hitEffect": "hit"
         },
-        "skills": ["star_volley", "meteor_rain", "first_aid"],
+        "skills": ["star_volley", "meteor_rain", "first_aid", "focus_shot"],
         "cpDrain": 5
       },
       "attackFps": 12,
@@ -130,7 +130,7 @@
       "weapon": "pouch",
       "startItems": ["cloth_pouch"],
       "basicAttack": {"type": "continuous", "shots": 2, "missile": "gem", "speed": 800, "power": 0.6, "range": 280, "cooldown": 0.8, "hitEffect": "hit"},
-      "skills": ["gem_throw", "crystal_burst", "first_aid"],
+      "skills": ["gem_throw", "crystal_burst", "first_aid", "spark_gem"],
       "resonance": {
         "name": "수정",
         "spritesheet": "characters/crafter_resonance.json",
@@ -147,7 +147,7 @@
           "cooldown": 0.8,
           "hitEffect": "hit"
         },
-        "skills": ["crystal_rain", "grand_burst", "first_aid"],
+        "skills": ["crystal_rain", "grand_burst", "first_aid", "spark_gem"],
         "cpDrain": 6
       },
       "attackFps": 12,
@@ -163,14 +163,14 @@
       "weapon": "bell",
       "startItems": ["brass_bell"],
       "basicAttack": {"type": "continuous", "shots": 1, "missile": "wave", "speed": 750, "power": 1.2, "range": 260, "cooldown": 0.85, "hitEffect": "hit"},
-      "skills": ["ring_wave", "echo_burst", "clear_chime", "first_aid"],
+      "skills": ["ring_wave", "echo_burst", "clear_chime", "first_aid", "tap_bell"],
       "resonance": {
         "name": "여운",
         "spritesheet": "characters/chimer_resonance.json",
         "color": "#66d9e8",
         "bonus": {"attackRate": 15, "cpGain": 15, "hpRegen": 2},
         "basicAttack": {"type": "continuous", "shots": 2, "missile": "wave", "missileTint": "#66d9e8", "speed": 850, "power": 0.8, "range": 280, "cooldown": 0.85, "hitEffect": "hit"},
-        "skills": ["toll_storm", "echo_rain", "lingering_chime", "first_aid"],
+        "skills": ["toll_storm", "echo_rain", "lingering_chime", "first_aid", "tap_bell"],
         "cpDrain": 5
       },
       "attackFps": 12,
@@ -410,17 +410,17 @@
     }
   },
   "skills": {
-    "charge_thrust": {"name": "돌격 찌르기", "type": "melee", "hits": 2, "power": 1.3, "range": 115, "knockback": 50, "hitEffect": "hit", "shake": 3, "cooldown": 3, "color": "#74c0fc", "cp": 7},
-    "spear_sweep": {"name": "창 휘두르기", "type": "self_area", "effect": "whirl", "tint": "#a5d8ff", "power": 1.3, "radius": 105, "hitEffect": "hit", "shake": 3, "cooldown": 4, "color": "#a5d8ff", "cp": 9},
+    "charge_thrust": {"name": "돌격 찌르기", "type": "melee", "hits": 2, "power": 1.3, "range": 115, "knockback": 50, "hitEffect": "hit", "shake": 3, "element": "physical", "status": {"type": "stun", "chance": 35, "time": 1}, "cooldown": 3, "color": "#74c0fc", "cp": 7},
+    "spear_sweep": {"name": "창 휘두르기", "type": "self_area", "effect": "whirl", "tint": "#a5d8ff", "power": 1.3, "radius": 105, "hitEffect": "hit", "shake": 3, "element": "physical", "status": {"type": "slow", "chance": 100, "time": 2, "power": 30}, "cooldown": 4, "color": "#a5d8ff", "cp": 9},
     "guard_stance": {"name": "수호 태세", "type": "buff", "effect": "guard", "stats": {"defense": 15, "hpRegen": 3}, "duration": 10, "cooldown": 18, "color": "#4dabf7", "cp": 10},
-    "light_lance": {"name": "빛의 창", "type": "continuous", "shots": 1, "missile": "lance", "speed": 1000, "power": 2.3, "range": 320, "hitEffect": "hit", "shake": 2, "cooldown": 2.5, "color": "#ffe066", "cp": 8},
-    "oath_judgment": {"name": "심판의 창", "type": "explosion", "effect": "shock", "tint": "#ffe066", "effectScale": 1.2, "power": 2.2, "radius": 125, "range": 200, "shake": 6, "cooldown": 5, "color": "#ffd43b", "cp": 12},
+    "light_lance": {"name": "빛의 창", "type": "continuous", "shots": 1, "missile": "lance", "speed": 1000, "power": 2.3, "range": 320, "hitEffect": "hit", "shake": 2, "element": "lightning", "status": {"type": "stun", "chance": 40, "time": 1}, "cooldown": 2.5, "color": "#ffe066", "cp": 8},
+    "oath_judgment": {"name": "심판의 창", "type": "explosion", "effect": "shock", "tint": "#ffe066", "effectScale": 1.2, "power": 2.6, "radius": 125, "range": 200, "shake": 6, "element": "fire", "status": {"type": "armor_down", "chance": 100, "time": 4, "power": 25}, "cooldown": 5, "color": "#ffd43b", "cp": 25},
     "oath_wall": {"name": "서약의 방벽", "type": "buff", "effect": "guard", "tint": "#ffe066", "stats": {"defense": 25, "hpRegen": 5, "attackRate": 10}, "duration": 10, "cooldown": 18, "color": "#ffe066", "cp": 14},
-    "ring_wave": {"name": "울림 파동", "type": "self_area", "effect": "chime", "tint": "#99e9f2", "effectScale": 1.3, "power": 1.3, "radius": 115, "knockback": 30, "hitEffect": "hit", "shake": 2, "cooldown": 3.5, "color": "#99e9f2", "cp": 8},
-    "echo_burst": {"name": "메아리", "type": "explosion", "effect": "chime", "tint": "#99e9f2", "effectScale": 1.1, "power": 1.6, "radius": 95, "range": 260, "castingTime": 0.2, "shake": 3, "cooldown": 5, "color": "#66d9e8", "cp": 10},
+    "ring_wave": {"name": "울림 파동", "type": "self_area", "effect": "chime", "tint": "#99e9f2", "effectScale": 1.3, "power": 1.3, "radius": 115, "knockback": 30, "hitEffect": "hit", "shake": 2, "element": "lightning", "status": {"type": "stun", "chance": 30, "time": 1}, "cooldown": 3.5, "color": "#99e9f2", "cp": 8},
+    "echo_burst": {"name": "메아리", "type": "explosion", "effect": "chime", "tint": "#99e9f2", "effectScale": 1.1, "power": 1.6, "radius": 95, "range": 260, "castingTime": 0.2, "shake": 3, "element": "lightning", "status": {"type": "attack_down", "chance": 100, "time": 4, "power": 25}, "cooldown": 5, "color": "#66d9e8", "cp": 10},
     "clear_chime": {"name": "맑은 종소리", "type": "buff", "effect": "chime", "tint": "#c5f6fa", "effectScale": 0.8, "stats": {"attackSpeed": 15, "cpGain": 20}, "duration": 10, "cooldown": 18, "color": "#c5f6fa", "cp": 10},
-    "toll_storm": {"name": "울림 폭풍", "type": "self_area", "effect": "chime", "tint": "#66d9e8", "effectScale": 1.5, "power": 1.7, "radius": 135, "knockback": 40, "hitEffect": "hit", "shake": 4, "cooldown": 4, "color": "#66d9e8", "cp": 12},
-    "echo_rain": {"name": "겹메아리", "type": "rain", "effect": "chime", "tint": "#66d9e8", "effectScale": 0.5, "power": 0.65, "radius": 130, "strikeRadius": 45, "strikes": 6, "duration": 1.5, "period": 3, "range": 300, "cooldown": 6, "color": "#66d9e8", "cp": 14},
+    "toll_storm": {"name": "울림 폭풍", "type": "self_area", "effect": "chime", "tint": "#66d9e8", "effectScale": 1.5, "power": 1.7, "radius": 135, "knockback": 40, "hitEffect": "hit", "shake": 4, "element": "lightning", "status": {"type": "stun", "chance": 40, "time": 1.2}, "cooldown": 4, "color": "#66d9e8", "cp": 12},
+    "echo_rain": {"name": "겹메아리", "type": "rain", "effect": "chime", "tint": "#66d9e8", "effectScale": 0.5, "power": 0.8, "radius": 130, "strikeRadius": 45, "strikes": 6, "duration": 1.5, "period": 3, "range": 300, "element": "ice", "status": {"type": "slow", "chance": 50, "time": 2, "power": 30}, "cooldown": 6, "color": "#66d9e8", "cp": 25},
     "lingering_chime": {"name": "여운의 종", "type": "buff", "effect": "chime", "tint": "#66d9e8", "stats": {"attackSpeed": 20, "cpGain": 30, "hpRegen": 3}, "duration": 10, "cooldown": 18, "color": "#66d9e8", "cp": 14},
     "fan_throw": {
       "name": "부채 던지기",
@@ -431,6 +431,8 @@
       "power": 0.5,
       "range": 300,
       "hitEffect": "hit",
+      "element": "poison",
+      "status": {"type": "poison", "chance": 40, "time": 3, "power": 10},
       "cooldown": 2.5,
       "color": "#ffd166",
       "cp": 6
@@ -443,6 +445,8 @@
       "radius": 90,
       "range": 220,
       "shake": 3,
+      "element": "physical",
+      "status": {"type": "slow", "chance": 100, "time": 2, "power": 30},
       "cooldown": 4,
       "color": "#90e0ef",
       "cp": 8
@@ -455,6 +459,8 @@
       "radius": 110,
       "hitEffect": "hit",
       "shake": 3,
+      "element": "physical",
+      "status": {"type": "attack_down", "chance": 50, "time": 3, "power": 20},
       "cooldown": 3,
       "color": "#f4a261",
       "cp": 8
@@ -468,6 +474,8 @@
       "knockback": 60,
       "hitEffect": "hit",
       "shake": 4,
+      "element": "physical",
+      "status": {"type": "stun", "chance": 100, "time": 1.5},
       "cooldown": 4,
       "color": "#adb5bd",
       "cp": 6
@@ -481,6 +489,8 @@
       "power": 0.9,
       "range": 340,
       "hitEffect": "hit",
+      "element": "physical",
+      "status": {"type": "slow", "chance": 40, "time": 2, "power": 30},
       "cooldown": 1.5,
       "color": "#f4e9c1",
       "cp": 5
@@ -496,6 +506,8 @@
       "duration": 1.5,
       "period": 3,
       "range": 360,
+      "element": "poison",
+      "status": {"type": "poison", "chance": 35, "time": 3, "power": 10},
       "cooldown": 6,
       "color": "#e9c46a",
       "cp": 12
@@ -509,6 +521,8 @@
       "power": 0.7,
       "range": 320,
       "hitEffect": "hit",
+      "element": "ice",
+      "status": {"type": "slow", "chance": 40, "time": 2, "power": 30},
       "cooldown": 2,
       "color": "#4cc9f0",
       "cp": 6
@@ -522,6 +536,8 @@
       "range": 300,
       "castingTime": 0.15,
       "shake": 6,
+      "element": "ice",
+      "status": {"type": "freeze", "chance": 100, "time": 2.5},
       "cooldown": 6,
       "color": "#c77dff",
       "cp": 14
@@ -536,6 +552,8 @@
       "speed": 1100,
       "power": 0.5,
       "range": 320,
+      "element": "poison",
+      "status": {"type": "poison", "chance": 50, "time": 3, "power": 10},
       "cooldown": 2.5,
       "color": "#8ce99a",
       "cp": 8
@@ -546,12 +564,14 @@
       "effect": "whirl",
       "tint": "#8ce99a",
       "effectScale": 1.15,
-      "power": 1.6,
+      "power": 1.9,
       "radius": 130,
       "shake": 3,
+      "element": "physical",
+      "status": {"type": "attack_down", "chance": 60, "time": 4, "power": 20},
       "cooldown": 4,
       "color": "#8ce99a",
-      "cp": 10
+      "cp": 25
     },
     "earth_split": {
       "name": "대지 가르기",
@@ -563,6 +583,8 @@
       "radius": 120,
       "range": 180,
       "shake": 6,
+      "element": "fire",
+      "status": {"type": "armor_down", "chance": 100, "time": 4, "power": 25},
       "cooldown": 4,
       "color": "#ff922b",
       "cp": 10
@@ -572,13 +594,15 @@
       "type": "self_area",
       "effect": "whirl",
       "tint": "#ffc078",
-      "power": 1.8,
+      "power": 2.2,
       "radius": 120,
       "knockback": 40,
       "shake": 4,
+      "element": "fire",
+      "status": {"type": "armor_down", "chance": 60, "time": 3, "power": 20},
       "cooldown": 4,
       "color": "#ff922b",
-      "cp": 12
+      "cp": 25
     },
     "star_volley": {
       "name": "별빛 화살",
@@ -589,6 +613,8 @@
       "speed": 1200,
       "power": 0.8,
       "range": 360,
+      "element": "lightning",
+      "status": {"type": "stun", "chance": 15, "time": 1},
       "cooldown": 2.5,
       "color": "#ffd43b",
       "cp": 8
@@ -598,16 +624,18 @@
       "type": "rain",
       "effect": "rain_hit",
       "tint": "#ffd43b",
-      "power": 0.6,
+      "power": 0.75,
       "radius": 140,
       "strikeRadius": 45,
       "strikes": 10,
       "duration": 2,
       "period": 2,
       "range": 380,
+      "element": "fire",
+      "status": {"type": "armor_down", "chance": 40, "time": 3, "power": 20},
       "cooldown": 7,
       "color": "#ffd43b",
-      "cp": 16
+      "cp": 28
     },
     "crystal_rain": {
       "name": "수정 비",
@@ -621,6 +649,8 @@
       "duration": 1.5,
       "period": 4,
       "range": 320,
+      "element": "ice",
+      "status": {"type": "slow", "chance": 50, "time": 2, "power": 30},
       "cooldown": 6,
       "color": "#d0bfff",
       "cp": 14
@@ -631,15 +661,23 @@
       "effect": "crystal_explosion",
       "tint": "#e5dbff",
       "effectScale": 1.3,
-      "power": 2.6,
+      "power": 3.1,
       "radius": 140,
       "range": 320,
       "castingTime": 0.25,
       "shake": 8,
+      "element": "fire",
+      "status": {"type": "armor_down", "chance": 100, "time": 4, "power": 30},
       "cooldown": 8,
       "color": "#d0bfff",
-      "cp": 20
-    }
+      "cp": 30
+    },
+    "rally_thrust": {"name": "기합 찌르기", "type": "melee", "hits": 1, "power": 0.9, "range": 95, "hitEffect": "hit", "element": "physical", "cpGainOnHit": 7, "cooldown": 2.5, "color": "#ffe8a3", "cp": 0},
+    "quick_toss": {"name": "재빠른 던지기", "type": "continuous", "shots": 1, "missile": "dagger", "speed": 1000, "power": 0.9, "range": 300, "hitEffect": "hit", "element": "physical", "cpGainOnHit": 6, "cooldown": 2, "color": "#b2f2bb", "cp": 0},
+    "spirit_cut": {"name": "기세 베기", "type": "melee", "hits": 1, "power": 1, "range": 70, "hitEffect": "hit", "shake": 2, "element": "physical", "cpGainOnHit": 8, "cooldown": 2.5, "color": "#ffa8a8", "cp": 0},
+    "focus_shot": {"name": "집중 사격", "type": "continuous", "shots": 1, "missile": "arrow", "speed": 1300, "power": 1, "range": 340, "hitEffect": "hit", "element": "physical", "cpGainOnHit": 7, "cooldown": 2.5, "color": "#fff3bf", "cp": 0},
+    "spark_gem": {"name": "반짝 보석", "type": "continuous", "shots": 1, "missile": "gem", "missileTint": "#ffe066", "speed": 900, "power": 0.9, "range": 300, "hitEffect": "hit", "element": "physical", "cpGainOnHit": 7, "cooldown": 2.5, "color": "#ffe066", "cp": 0},
+    "tap_bell": {"name": "가벼운 종", "type": "continuous", "shots": 1, "missile": "wave", "speed": 800, "power": 0.9, "range": 260, "hitEffect": "hit", "element": "physical", "cpGainOnHit": 7, "cooldown": 2.5, "color": "#c5f6fa", "cp": 0}
   },
   "monsters": {
     "jelly": {

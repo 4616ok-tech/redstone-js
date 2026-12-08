@@ -22,9 +22,10 @@ const DEFENSE_K = 40;
  *   missile?: string, speed?: number, effect?: string, hitEffect?: string, castingTime?: number, shake?: number,
  *   strikes?: number, strikeRadius?: number, duration?: number, period?: number, heal?: number,
  *   cp?: number, cooldown?: number, color?: string, sound?: string,
- *   element?: string, status?: { type: string, chance?: number, time?: number, power?: number },
+ *   element?: string, status?: { type: string, chance?: number, time?: number, power?: number }, cpGainOnHit?: number,
  * }} SkillDef manifest.json 의 skills 항목 (직업의 basicAttack 도 같은 형식).
- *   element: 피해 원소 (없으면 물리), status: 맞을 때마다 chance(%) 로 거는 상태 이상 (time 초, power 는 종류마다 뜻이 다름)
+ *   element: 피해 원소 (없으면 물리), status: 맞을 때마다 chance(%) 로 거는 상태 이상 (time 초, power 는 종류마다 뜻이 다름),
+ *   cpGainOnHit: 한 번 시전에 처음 맞힐 때 한 번만 얻는 CP (CP 충전 % 가 더해짐)
  */
 
 /**
@@ -307,15 +308,21 @@ export default class Combat {
      * @param {{ amount: number, crit?: boolean } | number} hit rollDamage() 결과
      * @param {{
      *   hitEffect?: string, knockback?: number, from?: { x: number, y: number } | null, skill?: SkillDef | null,
-     *   hitStop?: boolean, crack?: boolean | null,
-     * }} [options] hitStop: false 면 멈추지 않음 (낙하 타격), crack: true/false 로 균열타를 정함 (null 이면 확률)
+     *   hitStop?: boolean, crack?: boolean | null, token?: { cpGained: boolean } | null,
+     * }} [options] hitStop: false 면 멈추지 않음 (낙하 타격), crack: true/false 로 균열타를 정함 (null 이면 확률),
+     *   token: 시전 하나의 기록 (스킬의 cpGainOnHit 은 token 마다 한 번만)
      */
-    strike(monster, hit, { hitEffect = "hit", knockback = 0, from = null, skill = null, hitStop = true, crack: forceCrack = null } = {}) {
+    strike(monster, hit, { hitEffect = "hit", knockback = 0, from = null, skill = null, hitStop = true, crack: forceCrack = null, token = null } = {}) {
         if (!monster.alive) return;
         monster.breakFreeze();
         const cfg = this.combatConfig;
         const { amount: raw, crit, charge = 0 } = typeof hit === "number" ? { amount: hit, crit: false } : hit;
         if (charge) this.hero.gainCp((this.cpConfig.perHit ?? 3) * charge);
+        const gain = skill?.cpGainOnHit;
+        if (gain > 0 && token && !token.cpGained) {
+            token.cpGained = true;
+            this.hero.gainCp(gain);
+        }
         const element = this.elementOf(skill);
         let amount = Math.max(1, Math.round(raw * (1 - monster.resist(element) / 100) * monster.damageTakenRate));
         const crack = forceCrack ?? (Math.random() * 100 < (this.hero.stats?.crack ?? 0));

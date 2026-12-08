@@ -24,11 +24,43 @@ export const describeSkill = (skill, rate = 1) => {
     }
 };
 
+/**
+ * 상태 이상 설명 한 줄 (예: "기절 30% · 1초 동안 못 움직임")
+ * @param {{ type: string, chance?: number, time?: number, power?: number }} status 스킬의 status
+ * @param {object} combat manifest.json 의 combat
+ */
+export const describeStatus = (status, combat = {}) => {
+    if (!status?.type) return "";
+    const def = combat.status?.[status.type] || {};
+    const name = def.name || status.type;
+    const chance = status.chance ?? 100, time = status.time ?? 2, power = status.power ?? 0;
+    const head = `${name} ${chance}% · ${time}초 동안`;
+    switch (status.type) {
+        case "stun": return `${head} 못 움직임`;
+        case "freeze": return `${head} 얼림 (맞으면 풀림)`;
+        case "slow": return `${head} 이동·공격 속도 -${power}%`;
+        case "armor_down": return `${head} 받는 피해 +${power}%`;
+        case "attack_down": return `${head} 공격력 -${power}%`;
+        case "poison": return `${head} 초당 맞힌 피해의 ${power}% (${def.maxStacks ?? 5}겹까지)`;
+        default: return head;
+    }
+};
+
+/** 스킬의 원소·상태 이상·CP 획득 (스킬 창의 한 줄). 아무것도 없으면 null */
+const skillEffect = (skill, combat = {}) => {
+    if (!skill.element && !skill.status && !skill.cpGainOnHit) return null;
+    const element = skill.element && combat.elements?.[skill.element] ? skill.element : "physical";
+    const el = combat.elements?.[element] || {};
+    const text = [describeStatus(skill.status, combat), skill.cpGainOnHit ? `맞히면 CP +${skill.cpGainOnHit}` : ""].filter(Boolean).join(" · ");
+    return { element, name: el.name || element, color: el.color || "#ced4da", text };
+};
+
 const read = () => {
     const hero = Game.hero;
     if (!hero) return null;
     const def = hero.job.def;
     const all = ResourceManager.manifest?.skills || {};
+    const combat = ResourceManager.manifest?.combat || {};
     const rows = [];
     const add = (key, form) => {
         const skill = all[key];
@@ -47,6 +79,7 @@ const read = () => {
             cp: hero.skillCp(key, skill),
             cooldown: skill.cooldown || 0,
             desc: describeSkill(skill, hero.skillPowerRate(key)),
+            effect: skillEffect(skill, combat),
         });
     };
     (def.skills || []).forEach(k => add(k, "기본"));
@@ -71,13 +104,13 @@ const SkillContent = () => {
     const data = usePoll(read);
     if (!data) return null;
     return (
-        <Window name="skills" title={`스킬 (K) — ${data.job}`} style={{ left: 296, top: 96, width: 340 }}>
+        <Window name="skills" title={`스킬 (K) — ${data.job}`} style={{ left: 296, top: 56, width: 340 }}>
             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
                 <span style={{ color: "#868e96", fontSize: 11 }}>레벨마다 위력 +10%, CP +5% · 끌어서 단축 칸에</span>
                 <span id="skill-free" style={{ color: data.free ? "#ffd166" : "#868e96" }}>남은 포인트 {data.free}</span>
             </div>
             {data.rows.map(row => (
-                <div key={row.key} data-skill={row.key} style={{ display: "flex", alignItems: "center", gap: 8, padding: "5px 0", borderBottom: "1px solid rgba(255, 255, 255, 0.06)" }}>
+                <div key={row.key} data-skill={row.key} style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 0", borderBottom: "1px solid rgba(255, 255, 255, 0.06)" }}>
                     <span
                         data-drag-skill={row.key}
                         draggable
@@ -91,6 +124,12 @@ const SkillContent = () => {
                             <span style={{ marginLeft: 6, fontSize: 10, color: "#868e96" }}>{row.forms.join(" · ")}</span>
                         </div>
                         <div style={{ fontSize: 11, color: "#ced4da" }}>{row.desc}</div>
+                        {row.effect && (
+                            <div data-skill-effect={row.key} style={{ fontSize: 11, color: "#ced4da" }}>
+                                <span data-element={row.effect.element} style={{ color: row.effect.color, fontWeight: "bold" }}>{row.effect.name}</span>
+                                {row.effect.text && ` · ${row.effect.text}`}
+                            </div>
+                        )}
                         <div style={{ fontSize: 10, color: "#868e96" }}>CP {row.cp} · 재사용 {row.cooldown}초</div>
                     </div>
                     <button
