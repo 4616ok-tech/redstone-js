@@ -99,6 +99,37 @@ const pouch = ({ cloth, tie, gems }) => () => {
     return c;
 };
 
+/** 손종: 위의 나무 손잡이, 아래로 퍼지는 종, 테두리 띠, 추, 손잡이에 묶은 리본 */
+const handbell = ({ metal, handle, ribbon, crystal = false }) => () => {
+    const c = new Canvas(ICON, ICON);
+    const M = hex(metal), R = hex(ribbon);
+    c.ellipse(16, 30, 10, 1.6, [0, 0, 0, 0.25]);
+    // 손잡이
+    c.oRect(14, 2, 4, 9, hex(handle), OUT);
+    c.rect(15, 3, 1, 7, shade(hex(handle), 1.3));
+    // 추 (종 입구 아래로 보임)
+    c.oEllipse(16, 27, 2.2, 2.2, shade(M, 0.55), OUT);
+    // 종
+    c.oPoly([[16, 9], [20, 11], [21, 17], [25, 23], [7, 23], [11, 17], [12, 11]], M, OUT);
+    c.poly([[17, 11], [20, 12], [21, 17], [24, 22], [19, 22]], shade(M, 0.8));
+    line(c, 12.5, 12.5, 10, 20, 1.5, crystal ? WHITE : shade(M, 1.35));
+    // 테두리 띠
+    c.oRect(6, 23, 20, 2, shade(M, 0.7), OUT);
+    c.rect(7, 23, 18, 1, shade(M, 1.15));
+    // 리본
+    c.oPoly([[16, 11], [9, 8], [10, 13]], R, OUT);
+    c.oPoly([[16, 11], [23, 8], [22, 13]], R, OUT);
+    c.oRect(15, 10, 2, 2, shade(R, 0.75), OUT);
+    if (crystal) {
+        for (const [x, y] of [[23, 14], [26, 18]]) {
+            c.rect(x - 1, y, 3, 1, WHITE);
+            c.rect(x, y - 1, 1, 3, WHITE);
+        }
+        c.blend(14, 19, hex("#ffffff", 0.9));
+    }
+    return c;
+};
+
 const helm = ({ style, color, trim }) => () => {
     const c = new Canvas(ICON, ICON);
     const C = hex(color), T = hex(trim);
@@ -345,6 +376,9 @@ export const ITEM_ICONS = {
     pouch_cloth: pouch({ cloth: "#c9b48a", tie: "#7a5230", gems: ["#4cc9f0"] }),
     pouch_silver: pouch({ cloth: "#6a4c93", tie: "#e3e8ee", gems: ["#f06ba8", "#47d18c"] }),
     pouch_crystal: pouch({ cloth: "#3b2a5c", tie: "#a5d8ff", gems: ["#a5d8ff", "#b197fc", "#a5d8ff"] }),
+    bell_brass: handbell({ metal: "#c08a52", handle: "#8b5a2b", ribbon: "#e63946" }),
+    bell_silver: handbell({ metal: METAL.silver, handle: "#5a3a22", ribbon: "#4dabf7" }),
+    bell_crystal: handbell({ metal: METAL.crystal, handle: "#4a3470", ribbon: "#b197fc", crystal: true }),
     hood_cloth: helm({ style: "hood", color: "#7a8f5a", trim: "#5a6b40" }),
     hat_leather: helm({ style: "hat", color: "#8b5a2b", trim: "#5a3a22" }),
     helm_iron: helm({ style: "helm", color: "#9aa3ab", trim: "#d94848" }),

@@ -28,7 +28,7 @@ export const slotLabel = (slot) => {
 };
 /** 장비 종류 → 들어갈 수 있는 칸들 */
 export const slotsForKind = (kind) => EQUIP_SLOTS.filter(slot => SLOT_KINDS[slot] === kind);
-export const WEAPON_NAMES = { spear: "창", dagger: "단검", sword: "검", bow: "활", pouch: "보석 주머니" };
+export const WEAPON_NAMES = { spear: "창", dagger: "단검", sword: "검", bow: "활", pouch: "보석 주머니", bell: "손종" };
 export const KIND_NAMES = { ...SLOT_NAMES, potion: "물약", material: "재료", scroll: "주문서" };
 
 /** 능력치 이름. PERCENT 는 % 로 표시 */

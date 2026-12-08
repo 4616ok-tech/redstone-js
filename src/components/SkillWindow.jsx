@@ -1,7 +1,7 @@
 import React from "react";
 
 import Game from "../../jewel/Game";
-import { STAT_NAMES } from "../../jewel/Items";
+import { PERCENT_STATS, STAT_NAMES } from "../../jewel/Items";
 import ResourceManager from "../../jewel/ResourceManager";
 import { usePoll, useWindow } from "./ui/store";
 import Window, { blurTarget, buttonStyle } from "./ui/Window";
@@ -19,7 +19,7 @@ export const describeSkill = (skill, rate = 1) => {
         case "self_area": return `내 둘레 범위 공격, 공격력의 ${pct(skill.power)}`;
         case "heal": return `최대 HP 의 ${Math.round((skill.heal ?? 0.3) * 100 * rate)}% 회복`;
         case "buff": return `${skill.duration ?? 10}초 동안 ` + Object.entries(skill.stats || {})
-            .map(([k, v]) => `${BUFF_NAMES[k] || STAT_NAMES[k] || k} +${Math.round(v * rate * 10) / 10}${k === "attackRate" ? "%" : ""}`).join(", ");
+            .map(([k, v]) => `${BUFF_NAMES[k] || STAT_NAMES[k] || k} +${Math.round(v * rate * 10) / 10}${k === "attackRate" || PERCENT_STATS.has(k) ? "%" : ""}`).join(", ");
         default: return "";
     }
 };

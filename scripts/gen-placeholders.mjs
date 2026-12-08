@@ -229,6 +229,10 @@ export const OUTFITS = {
         tunic: "#d9d4c7", sleeve: "#bdb6a6", pants: "#4a3f35", boot: "#3e342b", belt: null,
         hair: "#2e2a24", head: "bandana", back: "pickaxe", apron: "#7a5230", weapon: "gem",
     },
+    chimer: {
+        tunic: "#1c7c8c", sleeve: "#15616d", pants: "#33364d", boot: "#4a3f35", belt: "#c99a2e",
+        hair: "#e8d5b5", head: "circlet", gem: "#66d9e8", back: "bells", apron: "#c5f6fa", weapon: "bell",
+    },
 };
 
 /** 보석 공명 모습: 옷 색이 바뀌고 몸 둘레가 빛남 */
@@ -238,6 +242,7 @@ export const RESONANCE_OUTFITS = {
     warrior: { ...OUTFITS.warrior, tunic: "#4a5560", sleeve: "#36404a", pants: "#2a2a30", glow: "#ff922b" },
     archer: { ...OUTFITS.archer, tunic: "#3b5bdb", sleeve: "#2f4ab0", hair: "#e9c46a", glow: "#ffd43b" },
     crafter: { ...OUTFITS.crafter, tunic: "#b197fc", sleeve: "#9775fa", apron: "#5f3dc4", glow: "#d0bfff" },
+    chimer: { ...OUTFITS.chimer, tunic: "#e3fafc", sleeve: "#99e9f2", apron: "#1098ad", glow: "#66d9e8" },
 };
 
 /** 몸 둘레 2px 에 빛 테두리 */
@@ -293,6 +298,17 @@ const drawBackItem = (c, kind, x, y, OUT, narrow, cape = "#24427a") => {
         c.oRect(x - 1, y - 12, 3, 22, WOOD, OUT);
         c.oPoly([[x - 9, y - 13], [x, y - 16], [x + 9, y - 13], [x + 6, y - 10], [x, y - 12], [x - 6, y - 10]], STEEL_DARK, OUT);
     }
+    else if (kind === "bells") {
+        // 나무 가로대에 매단 작은 금빛 종 (아래가 넓은 사다리꼴 + 어두운 추)
+        // 뒷모습에서는 머리에 가리지 않도록 조금 아래에
+        const w = narrow ? 9 : 14, n = narrow ? 2 : 3, top = narrow ? y - 10 : y - 5;
+        c.oRect(x - w / 2, top, w, 2, WOOD, OUT);
+        for (let i = 0; i < n; i++) {
+            const bx = x - w / 2 + (i + 0.5) * w / n, by = top + 3;
+            c.oPoly([[bx - 1, by], [bx + 1, by], [bx + 2.5, by + 5], [bx - 2.5, by + 5]], GOLD, OUT);
+            c.rect(bx - 0.5, by + 5, 1, 1, hex("#5c4a1e"));
+        }
+    }
 };
 
 
@@ -311,10 +327,16 @@ const drawAttackArm = (c, outfit, fx, fy, pose, bob, OUT, SLEEVE, SKIN) => {
     const dx = fx / dl, dy = (fy * 0.6) / dl;      // 화면에서의 공격 방향
     const px = -dy, py = dx;                        // 수직 방향
     const sx = 24 + fx * 5, sy = 36 - bob;
-    const hx = sx + dx * pose.reach, hy = sy + dy * pose.reach - pose.lift + 2;
+    const weapon = outfit.weapon;
+    // 손종: 종과 작은 소리 호(손에서 약 17px)가 그림 밖으로 나가지 않도록 팔을 덜 뻗음
+    let reach = pose.reach;
+    if (weapon === "bell") {
+        const room = (s, d, max) => (d > 0.01 ? (max - s) / d : d < -0.01 ? (1 - s) / d : Infinity) - 17;
+        reach = Math.min(reach, room(sx, dx, HERO_W - 2), room(sy + 2, dy, HERO_H - 2));
+    }
+    const hx = sx + dx * reach, hy = sy + dy * reach - pose.lift + 2;
     line(c, sx, sy, hx, hy, 6, OUT);
     line(c, sx, sy, hx, hy, 4, SLEEVE);
-    const weapon = outfit.weapon;
     if (weapon === "sword") {
         const tx = hx + dx * 16, ty = hy + dy * 16 - 2;
         line(c, hx, hy - 1, tx, ty, 4, OUT);
@@ -350,6 +372,24 @@ const drawAttackArm = (c, outfit, fx, fy, pose, bob, OUT, SLEEVE, SKIN) => {
         const gx = hx + dx * 3, gy = hy + dy * 3 - 1;
         c.oPoly([[gx, gy - 4], [gx + 3, gy], [gx, gy + 4], [gx - 3, gy]], hex("#4cc9f0"), OUT);
         c.blend(gx - 1, gy - 2, hex("#ffffff"));
+    } else if (weapon === "bell") {
+        // 짧은 나무 손잡이 끝에 금빛 손종 (입구가 진행 방향, 폭 3px → 7px)
+        const kx = hx + dx * 5, ky = hy + dy * 5 - 1;
+        line(c, hx, hy, kx, ky, 3.5, OUT);
+        line(c, hx, hy, kx, ky, 2, WOOD);
+        const ex = kx + dx * 7, ey = ky + dy * 7;
+        c.oPoly([[kx + px * 1.5, ky + py * 1.5], [ex + px * 3.5, ey + py * 3.5], [ex - px * 3.5, ey - py * 3.5], [kx - px * 1.5, ky - py * 1.5]], GOLD, OUT);
+        c.rect(ex - dx - 0.5, ey - dy - 0.5, 1, 1, hex("#5c4a1e"));
+        // 내지르는 장: 종 입구 앞으로 퍼지는 소리 호 2개
+        if (pose.reach >= 11) {
+            const a0 = Math.atan2(dy, dx);
+            for (const rad of [4, 7]) {
+                for (let a = -50; a <= 50; a += 5) {
+                    const r1 = a0 + a * Math.PI / 180;
+                    c.blend(ex + Math.cos(r1) * rad, ey + Math.sin(r1) * rad, hex("#c5f6fa"));
+                }
+            }
+        }
     }
     c.oEllipse(hx, hy, 2.5, 2.5, SKIN, OUT);
 };
@@ -475,6 +515,14 @@ const drawHero = (outfit, dir, swing, bob, attack = null) => {
             }
         if (!toward) c.oRect(hx - fx * 10 - 1, hy - 6, 3, 5, BAND, OUT);
     }
+    else if (outfit.head === "circlet") {
+        // 금빛 머리띠: 반두건과 같은 방식으로 폭만 2px
+        for (let y = Math.floor(hy - r); y <= hy; y++)
+            for (let x = Math.floor(hx - r); x <= Math.ceil(hx + r); x++) {
+                const u = (x + 0.5 - hx) / r, v = (y + 0.5 - hy) / r;
+                if (u * u + v * v <= 1 && v > -0.62 && v < -0.44) c.blend(x, y, GOLD);
+            }
+    }
 
     if (outfit.head === "knightHelm") {
         const HELM = hex("#b8c0c8");
@@ -498,6 +546,12 @@ const drawHero = (outfit, dir, swing, bob, attack = null) => {
 
     if (outfit.head === "bandana") {
         for (const [ex, ey] of eyes) c.oEllipse(ex, ey - 6, 2.2, 2.2, hex("#7fdbff"), OUT);
+    }
+    else if (outfit.head === "circlet" && !away) {
+        // 이마의 보석
+        const gx = hx + fx * 6, gy = hy - 7;
+        c.oPoly([[gx, gy - 2.5], [gx + 2, gy], [gx, gy + 2.5], [gx - 2, gy]], hex(outfit.gem), OUT);
+        c.blend(gx - 1, gy - 1, hex("#ffffff"));
     }
     else if (outfit.head === "wizardHat") {
         const HAT = hex("#6a3d9a"), HAT_DARK = hex("#4e2c73"), GEM = hex("#4cc9f0");
@@ -992,6 +1046,24 @@ const drawMissileGem = () => {
     return c;
 };
 
+/** 음파: 오른쪽으로 열린 동심 호 3개 */
+const drawMissileWave = () => {
+    const c = new Canvas(24, 28);
+    const cx = 5, cy = 14;
+    const arcs = (w, color) => {
+        for (const r of [6, 11, 16]) {
+            for (let a = -50; a <= 50; a += 2) {
+                const rad = a * Math.PI / 180;
+                const x = cx + Math.cos(rad) * r, y = cy + Math.sin(rad) * r;
+                c.rect(x - w / 2, y - w / 2, w, w, color);
+            }
+        }
+    };
+    arcs(3, FX_OUT);
+    arcs(1.5, hex("#e3fafc"));
+    return c;
+};
+
 /** 수정 낙하 폭발: 0~2 떨어짐, 3 충돌(데미지), 4~9 퍼짐 */
 const drawCrystalExplosion = (t) => {
     const W = 192, H = 192, cx = 96, cy = 154;
@@ -1046,6 +1118,33 @@ const drawShock = (t) => {
         c.ellipse(x, y, 3 + k * 3, 2 + k * 2, hex("#c2b280", alpha * 0.8));
     }
     if (t < 2) c.ellipse(cx, cy, 22, 10, hex("#ffffff", 0.7));
+    return c;
+};
+
+/** 종소리: 바닥 고리 2겹이 퍼지고 흰 점이 떠오름 (2 프레임에 데미지). 흰색이라 tint 로 색을 입힘 */
+const drawChime = (t) => {
+    const W = 192, H = 112, cx = 96, cy = 72;
+    const c = new Canvas(W, H);
+    const k = t / 7;
+    const alpha = t <= 4 ? 1 : 1 - (t - 4) / 4;
+    for (const delay of [0, 0.2]) {
+        const kk = k - delay;
+        if (kk < 0) continue;
+        const r = 10 + kk * 78;
+        for (let w = 0; w < 3; w++) {
+            for (let a = 0; a < 360; a += 1) {
+                const rad = a * Math.PI / 180;
+                c.blend(cx + Math.cos(rad) * (r - w), cy + Math.sin(rad) * (r - w) * 0.45, hex("#ffffff", alpha * (delay ? 0.7 : 1)));
+            }
+        }
+    }
+    if (t <= 1) c.ellipse(cx, cy - 8, 20 - t * 7, 12 - t * 4, hex("#ffffff", 0.8));
+    const rnd = makeRng(63);
+    for (let i = 0; i < 6; i++) {
+        const a = rnd() * Math.PI * 2, d = 14 + rnd() * 40;
+        const x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d * 0.45 - k * (24 + rnd() * 30);
+        c.rect(x - 1, y - 1, 2, 2, hex("#ffffff", alpha));
+    }
     return c;
 };
 
@@ -1233,6 +1332,8 @@ const makeEffectSheet = () => {
         { name: "heal", w: 72, h: 104, frames: range(8, drawHealFx) },
         { name: "levelup", w: 112, h: 160, frames: range(12, drawLevelUp) },
         { name: "resonance", w: 128, h: 144, frames: range(10, drawResonance) },
+        { name: "missile_wave", w: 24, h: 28, frames: [drawMissileWave] },
+        { name: "chime", w: 192, h: 112, frames: range(8, drawChime) },
     ];
     for (const [key, colors] of Object.entries(DIGIT_COLORS)) {
         groups.push({ name: `digit_${key}`, w: 12, h: 16, frames: range(10, n => drawDigit(n, colors)) });

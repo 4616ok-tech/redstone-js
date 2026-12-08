@@ -152,6 +152,29 @@
       },
       "attackFps": 12,
       "triggerFrame": 1
+    },
+    "chimer": {
+      "name": "종술사",
+      "spritesheet": "characters/chimer.json",
+      "anchor": [0.5, 0.9],
+      "speed": 240,
+      "animationSpeed": 0.15,
+      "stats": {"hp": 120, "attack": 11, "cp": 100},
+      "weapon": "bell",
+      "startItems": ["brass_bell"],
+      "basicAttack": {"type": "continuous", "shots": 1, "missile": "wave", "speed": 750, "power": 1.2, "range": 260, "cooldown": 0.85, "hitEffect": "hit"},
+      "skills": ["ring_wave", "echo_burst", "clear_chime", "first_aid"],
+      "resonance": {
+        "name": "여운",
+        "spritesheet": "characters/chimer_resonance.json",
+        "color": "#66d9e8",
+        "bonus": {"attackRate": 15, "cpGain": 15, "hpRegen": 2},
+        "basicAttack": {"type": "continuous", "shots": 2, "missile": "wave", "missileTint": "#66d9e8", "speed": 850, "power": 0.8, "range": 280, "cooldown": 0.85, "hitEffect": "hit"},
+        "skills": ["toll_storm", "echo_rain", "lingering_chime", "first_aid"],
+        "cpDrain": 5
+      },
+      "attackFps": 12,
+      "triggerFrame": 1
     }
   },
   "objects": {
@@ -234,11 +257,13 @@
       "rain_hit": {"frames": ["rain_hit"], "fps": 18, "anchor": [0.5, 0.9], "damageFrame": 3},
       "heal": {"frames": ["heal"], "fps": 12, "anchor": [0.5, 0.88]},
       "guard": {"frames": ["guard"], "fps": 14, "anchor": [0.5, 0.8]},
+      "chime": {"frames": ["chime"], "fps": 16, "anchor": [0.5, 0.64], "damageFrame": 2},
       "levelup": {"frames": ["levelup"], "fps": 12, "anchor": [0.5, 0.91]},
       "dagger": {"frames": ["missile_dagger"], "anchor": [0.5, 0.5]},
       "arrow": {"frames": ["missile_arrow"], "anchor": [0.5, 0.5]},
       "lance": {"frames": ["missile_lance"], "anchor": [0.5, 0.5]},
       "gem": {"frames": ["missile_gem"], "anchor": [0.5, 0.5], "spin": true},
+      "wave": {"frames": ["missile_wave"], "anchor": [0.5, 0.5]},
       "resonance": {"frames": ["resonance"], "fps": 16, "anchor": [0.5, 0.89]}
     },
     "digits": {"white": "digit_w", "yellow": "digit_y", "red": "digit_r", "green": "digit_g", "width": 10}
@@ -270,6 +295,7 @@
         "practice_sword",
         "wood_bow",
         "cloth_pouch",
+        "brass_bell",
         "cloth_hood",
         "travel_tunic",
         "cloth_gloves",
@@ -288,11 +314,12 @@
         "knight_sword",
         "hunter_bow",
         "silver_pouch",
+        "silver_bell",
         "leather_belt",
         "silver_ring",
         "crystal_necklace"
       ],
-      "gear_3": ["iron_helm", "chain_armor", "crystal_spear", "crystal_dagger", "crystal_sword", "crystal_bow", "crystal_pouch"]
+      "gear_3": ["iron_helm", "chain_armor", "crystal_spear", "crystal_dagger", "crystal_sword", "crystal_bow", "crystal_pouch", "crystal_bell"]
     },
     "list": {
       "squire_spear": {"name": "견습 창", "kind": "weapon", "weapon": "spear", "icon": "spear_squire", "level": 1, "stats": {"attack": 4}, "price": 30},
@@ -326,6 +353,9 @@
         "stats": {"attack": 15, "cp": 20},
         "price": 600
       },
+      "brass_bell": {"name": "놋쇠 손종", "kind": "weapon", "weapon": "bell", "icon": "bell_brass", "level": 1, "stats": {"attack": 3, "cpGain": 3}, "price": 30},
+      "silver_bell": {"name": "은 손종", "kind": "weapon", "weapon": "bell", "icon": "bell_silver", "level": 6, "stats": {"attack": 8, "cpGain": 6}, "price": 180},
+      "crystal_bell": {"name": "수정 손종", "kind": "weapon", "weapon": "bell", "icon": "bell_crystal", "level": 10, "stats": {"attack": 15, "cpGain": 10}, "price": 600},
       "cloth_hood": {"name": "천 두건", "kind": "helmet", "icon": "hood_cloth", "level": 1, "stats": {"defense": 1}, "price": 20},
       "leather_hat": {"name": "가죽 모자", "kind": "helmet", "icon": "hat_leather", "level": 4, "stats": {"defense": 3, "hp": 5}, "price": 80},
       "iron_helm": {"name": "철 투구", "kind": "helmet", "icon": "helm_iron", "level": 8, "stats": {"defense": 6}, "price": 220},
@@ -362,6 +392,12 @@
     "light_lance": {"name": "빛의 창", "type": "continuous", "shots": 1, "missile": "lance", "speed": 1000, "power": 2.3, "range": 320, "hitEffect": "hit", "shake": 2, "cooldown": 2.5, "color": "#ffe066", "cp": 8},
     "oath_judgment": {"name": "심판의 창", "type": "explosion", "effect": "shock", "tint": "#ffe066", "effectScale": 1.2, "power": 2.2, "radius": 125, "range": 200, "shake": 6, "cooldown": 5, "color": "#ffd43b", "cp": 12},
     "oath_wall": {"name": "서약의 방벽", "type": "buff", "effect": "guard", "tint": "#ffe066", "stats": {"defense": 25, "hpRegen": 5, "attackRate": 10}, "duration": 10, "cooldown": 18, "color": "#ffe066", "cp": 14},
+    "ring_wave": {"name": "울림 파동", "type": "self_area", "effect": "chime", "tint": "#99e9f2", "effectScale": 1.3, "power": 1.3, "radius": 115, "knockback": 30, "hitEffect": "hit", "shake": 2, "cooldown": 3.5, "color": "#99e9f2", "cp": 8},
+    "echo_burst": {"name": "메아리", "type": "explosion", "effect": "chime", "tint": "#99e9f2", "effectScale": 1.1, "power": 1.6, "radius": 95, "range": 260, "castingTime": 0.2, "shake": 3, "cooldown": 5, "color": "#66d9e8", "cp": 10},
+    "clear_chime": {"name": "맑은 종소리", "type": "buff", "effect": "chime", "tint": "#c5f6fa", "effectScale": 0.8, "stats": {"attackSpeed": 15, "cpGain": 20}, "duration": 10, "cooldown": 18, "color": "#c5f6fa", "cp": 10},
+    "toll_storm": {"name": "울림 폭풍", "type": "self_area", "effect": "chime", "tint": "#66d9e8", "effectScale": 1.5, "power": 1.7, "radius": 135, "knockback": 40, "hitEffect": "hit", "shake": 4, "cooldown": 4, "color": "#66d9e8", "cp": 12},
+    "echo_rain": {"name": "겹메아리", "type": "rain", "effect": "chime", "tint": "#66d9e8", "effectScale": 0.5, "power": 0.65, "radius": 130, "strikeRadius": 45, "strikes": 6, "duration": 1.5, "period": 3, "range": 300, "cooldown": 6, "color": "#66d9e8", "cp": 14},
+    "lingering_chime": {"name": "여운의 종", "type": "buff", "effect": "chime", "tint": "#66d9e8", "stats": {"attackSpeed": 20, "cpGain": 30, "hpRegen": 3}, "duration": 10, "cooldown": 18, "color": "#66d9e8", "cp": 14},
     "fan_throw": {
       "name": "부채 던지기",
       "type": "continuous",
@@ -730,6 +766,7 @@
         "practice_sword",
         "wood_bow",
         "cloth_pouch",
+        "brass_bell",
         "cloth_hood",
         "travel_tunic",
         "cloth_gloves",
@@ -740,6 +777,7 @@
         "knight_sword",
         "hunter_bow",
         "silver_pouch",
+        "silver_bell",
         "leather_hat",
         "leather_armor",
         "leather_gloves",

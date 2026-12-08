@@ -31,7 +31,7 @@ public/
 |---|---|---|
 | `public/resources/tiles/` | 바닥 타일 | ✅ |
 | `public/resources/objects/` | 나무·바위·덤불·보석 덩어리 | ✅ |
-| `public/resources/characters/` | 직업 4종 주인공 (PNG + JSON) | ✅ |
+| `public/resources/characters/` | 직업 6종 주인공 (기본·공명 모습) (PNG + JSON) | ✅ |
 | `public/resources/monsters/` | 몬스터 3종 (PNG + JSON) | ✅ |
 | `public/resources/effects/` | 이펙트·투사체·데미지 숫자 (PNG + JSON) | ✅ |
 | `public/favicon.png` | 브라우저 탭 아이콘 | ✅ |
@@ -205,6 +205,7 @@ public/
 | `warrior` | 전사 | 강철 투구와 붉은 깃털, 붉은 옷, 방패 | 220 |
 | `archer` | 궁수 | 초록 두건, 올리브색 옷, 화살통 | 260 |
 | `crafter` | 세공사 | 주황 두건과 고글, 앞치마, 곡괭이 | 240 |
+| `chimer` | 종술사 | 금빛 머리띠와 물빛 보석, 청록 옷과 하늘색 덧옷, 등에 작은 종 | 240 |
 
 **파일**: `characters/<직업>.png` + `characters/<직업>.json` (PixiJS가 읽는 TexturePacker "JSON Hash" 형식)
 
@@ -255,9 +256,11 @@ TexturePacker나 Aseprite로 내보내면 `frames`와 `meta`는 자동으로 만
 | 전사 | 160 | 100 | 14 | 칼로 2번 베기 | 회전 베기 / 방패 밀치기 / 응급 처치 |
 | 궁수 | 100 | 100 | 11 | 화살 1발 | 쌍화살 / 화살 소나기 / 응급 처치 |
 | 세공사 | 110 | 100 | 11 | 보석 2개 던지기 | 보석 던지기 / 수정 폭발 / 응급 처치 |
+| 종술사 | 120 | 100 | 11 | 음파 1발 (사거리 260) | 울림 파동 / 메아리 / 맑은 종소리 / 응급 처치 |
 
 견습기사의 공명 모습은 **서약**입니다(금빛 망토). 스킬은 빛의 창 / 심판의 창 / 서약의 방벽 / 응급 처치입니다.
-`type: "buff"` 스킬(수호 태세, 서약의 방벽)은 `duration` 초 동안 `stats`만큼 능력치를 올립니다. `attackRate`는 공격력 % 증가입니다. 스킬 레벨마다 10%씩 더 오릅니다.
+종술사의 공명 모습: **여운** — 울림 폭풍 / 겹메아리 / 여운의 종 (R 은 응급 처치).
+`type: "buff"` 스킬(수호 태세, 서약의 방벽, 맑은 종소리, 여운의 종)은 `duration` 초 동안 `stats`만큼 능력치를 올립니다. `attackRate`는 공격력 % 증가이고, `attackSpeed`·`cpGain`은 %입니다. 스킬 레벨마다 10%씩 더 오릅니다.
 버프가 걸려 있는 동안은 HUD의 레벨 옆에 이름과 남은 초가 보입니다.
 
 **공격 흐름** (엔진 원작 코드 `game/Player.js`, `game/actor/Actor.js`, `game/skill/*`의 방식을 옮김):
@@ -272,6 +275,11 @@ TexturePacker나 Aseprite로 내보내면 `frames`와 `meta`는 자동으로 만
 
 레벨과 경험치는 직업과 상관없이 이어지고, 전체 저장(`localStorage`의 `jewel_save`)에 들어갑니다.
 직업을 바꾸면 HP는 바꾸기 전과 같은 비율로 유지되고, CP 는 그대로입니다.
+
+직업을 바꾸면 무기도 정리됩니다 (`ItemActions.fitWeaponsToJob`).
+- 새 직업이 쓸 수 없는 무기(무기1·2 칸)는 가방으로 옮깁니다. 가방이 가득 차면 그대로 둡니다.
+- 무기1 칸이 비면 가방에서 가장 좋은 맞는 무기를 장착합니다 (필요 레벨 → 공격력 순).
+- 처음 고른 직업은 시작 무기(`jobs.<직업>.startItems`)를 한 번 받습니다.
 
 ## 5. 몬스터
 
@@ -325,6 +333,12 @@ TexturePacker나 Aseprite로 내보내면 `frames`와 `meta`는 자동으로 만
 | `gem_throw` | 보석 던지기 | continuous | 보석 3개, 각 ×0.7 | 6 | 2초 |
 | `crystal_burst` | 수정 폭발 | explosion | 수정이 떨어져 반경 100에 ×1.8, 화면 흔들림 | 14 | 6초 |
 | `first_aid` | 응급 처치 | heal | 최대 HP의 30% 회복 | 15 | 10초 |
+| `ring_wave` | 울림 파동 | self_area | 자기 주변 반경 115에 ×1.3, 30px 밀어냄 | 8 | 3.5초 |
+| `echo_burst` | 메아리 | explosion | 0.2초 뒤 대상 주변 반경 95에 ×1.6 | 10 | 5초 |
+| `clear_chime` | 맑은 종소리 | buff | 10초 동안 공격 속도 +15%, CP 충전 +20% | 10 | 18초 |
+| `toll_storm` | 울림 폭풍 | self_area | 자기 주변 반경 135에 ×1.7, 40px 밀어냄 | 12 | 4초 |
+| `echo_rain` | 겹메아리 | rain | 대상 주변에 1.5초 동안 종소리가 쏟아짐, 한 번에 ×0.65 | 14 | 6초 |
+| `lingering_chime` | 여운의 종 | buff | 10초 동안 공격 속도 +20%, CP 충전 +30%, HP 회복 +3 | 14 | 18초 |
 
 데미지 = 주인공 공격력 × `power` × 0.85~1.15
 
@@ -339,6 +353,7 @@ TexturePacker나 Aseprite로 내보내면 `frames`와 `meta`는 자동으로 만
 | `melee` | (추가) | 발사 프레임에 대상을 `hits`번 때림 | `hits`, `power`, `knockback`, `hitEffect`, `shake` |
 | `self_area` | (추가) | 자기 주변 범위를 때림 | `effect`, `radius`, `power`, `hitEffect`, `shake` |
 | `heal` | (추가) | 최대 HP × `heal` 만큼 회복 | `effect`, `heal` |
+| `buff` | (추가) | `duration`초 동안 `stats`만큼 능력치를 올림 (`attackRate`는 공격력 %, `attackSpeed`·`cpGain`은 %) | `effect`, `tint`, `stats`, `duration` |
 
 공통 항목: `name`(화면 이름), `range`(사거리, 멀면 다가간 뒤 사용), `cp`(쓰는 CP), `cooldown`(초), `sound`(효과음 이름), `color`(스킬 칸 테두리 색), `knockback`(밀어내는 거리 px), `shake`(화면 흔들림 세기 px)
 
@@ -361,12 +376,14 @@ TexturePacker나 Aseprite로 내보내면 `frames`와 `meta`는 자동으로 만
 | 이펙트 | 그림 |
 |---|---|
 | `hit` | 타격 불꽃 2종 (6장) |
-| `dagger`, `arrow`, `gem` | 투사체 (오른쪽을 향한 한 장, 날아가는 방향으로 돌려 그림) |
+| `dagger`, `arrow`, `gem`, `lance`, `wave` | 투사체 (오른쪽을 향한 한 장, 날아가는 방향으로 돌려 그림). `lance`는 빛의 창, `wave`는 음파 |
 | `crystal_explosion` | 수정이 떨어져 터짐 (10장, 3번째에 데미지) |
 | `shock` | 땅을 따라 퍼지는 충격파 (8장) |
 | `whirl` | 회전 칼바람 (8장) |
 | `rain_hit` | 화살 한 발이 꽂힘 (6장) |
 | `heal`, `levelup` | 회복, 레벨 업 |
+| `guard` | 몸을 감싸는 방패막이 (8장, 흰빛이라 스킬의 `tint`로 색을 바꿈) |
+| `chime` | 바닥에 퍼지는 종소리 고리 2겹과 떠오르는 점 (8장, 2번째에 데미지, 흰색이라 스킬의 `tint`로 색을 입힘) |
 
 **데미지 숫자**: `effects.digits`의 `white`(몬스터가 받은 데미지), `red`(주인공이 받은 데미지), `green`(회복)은 숫자 그림 이름 앞부분입니다(`digit_w0`~`digit_w9` 등). `width`는 한 글자 간격(px).
 숫자는 엔진 원작 코드 `game/RS_HitEffect.js`처럼 크게(280%) 튀어나왔다가 줄어들고, 82프레임 동안 위로 떠오르다 사라집니다(`jewel/HitEffect.js`).
