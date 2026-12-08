@@ -252,8 +252,8 @@ export default class Combat {
         const crit = Math.random() * 100 < (hero.stats?.crit ?? 0);
         const rate = skill?.key ? hero.skillPowerRate(skill.key) : 1;
         const amount = Math.max(1, Math.round(hero.attack * power * rate * variance() * (crit ? CRIT_MULTIPLIER : 1)));
-        // 기본 공격이 맞으면 CP 가 참 (여러 발 쏘는 기본 공격은 한 발에 나눠서)
-        const charge = skill?.key ? 0 : 1 / Math.max(1, skill?.shots ?? 1);
+        // 기본 공격이 맞으면 CP 가 참 (여러 발 쏘거나 여러 번 때리는 기본 공격은 한 발·한 번에 나눠서, 한 번 휘두르면 perHit)
+        const charge = skill?.key ? 0 : 1 / Math.max(1, skill?.shots ?? skill?.hits ?? 1);
         return { amount, crit, charge };
     }
 
@@ -301,7 +301,9 @@ export default class Combat {
 
     /**
      * 몬스터 한 마리를 때림 (원작 코드의 actor.strike → target.hit)
-     * 받는 피해 = max(1, round(피해 × (1 − 원소 저항/100) × 방어 약화 배율)) + 균열타. 빙결은 피해 전에 풀리고, 이 공격이 다시 걸 수 있음
+     * 받는 피해 = max(1, round(피해 × (1 − 원소 저항/100) × 방어 약화 배율 × 깨짐 배율)) + 균열타
+     * 빙결은 스킬(key 가 있는 것)에 맞을 때만 피해 전에 깨지고, 그 타격은 status.freeze.breakBonus(30)% 더 아픔. 이 공격이 다시 걸 수 있음.
+     *   기본 공격·지속 피해로는 깨지지 않음
      * 균열타: 주인공 crack(%) 확률로 맞기 전 현재 HP 의 rate(15)% 를 더함 (우두머리는 최대 HP 의 bossCap(3)% 가 상한, 저항·약화 없음)
      * 히트스톱: 치명타 hitStop.crit, 균열타 hitStop.crack 초 동안 게임 시간을 멈춤 (보통 타격은 hitStop.hit)
      * @param {import("./Monster").default} monster
@@ -314,8 +316,10 @@ export default class Combat {
      */
     strike(monster, hit, { hitEffect = "hit", knockback = 0, from = null, skill = null, hitStop = true, crack: forceCrack = null, token = null } = {}) {
         if (!monster.alive) return;
-        monster.breakFreeze();
         const cfg = this.combatConfig;
+        const freezeDef = cfg.status?.freeze || {};
+        const shatter = !!skill?.key && !!monster.status.freeze;
+        if (shatter) monster.breakFreeze();
         const { amount: raw, crit, charge = 0 } = typeof hit === "number" ? { amount: hit, crit: false } : hit;
         if (charge) this.hero.gainCp((this.cpConfig.perHit ?? 3) * charge);
         const gain = skill?.cpGainOnHit;
@@ -324,7 +328,8 @@ export default class Combat {
             this.hero.gainCp(gain);
         }
         const element = this.elementOf(skill);
-        let amount = Math.max(1, Math.round(raw * (1 - monster.resist(element) / 100) * monster.damageTakenRate));
+        const shatterRate = shatter ? 1 + (freezeDef.breakBonus ?? 30) / 100 : 1;
+        let amount = Math.max(1, Math.round(raw * (1 - monster.resist(element) / 100) * monster.damageTakenRate * shatterRate));
         const crack = forceCrack ?? (Math.random() * 100 < (this.hero.stats?.crack ?? 0));
         if (crack) {
             const c = cfg.crack || {};
@@ -338,6 +343,7 @@ export default class Combat {
         const color = crack ? "crack" : this.digitColor(element, crit);
         addHitEffect(this.effects, { actor: monster, dx, dy, effect: hitEffect, damage: amount, color, big: crit || crack });
         if (crack) this.effects.text(monster.x + dx, monster.y + dy - 60, "균열!", cfg.crack?.color ?? "#ff4d4d", { size: 15, life: 1.0, rise: 30 });
+        if (shatter) this.effects.text(monster.x, monster.topY - 26, "깨짐!", freezeDef.breakColor ?? "#91a7ff", { size: 14, life: 0.8, rise: 22 });
         this.game.sound?.play(crit || crack ? "crit" : "hit");
         if (hitStop) {
             const h = cfg.hitStop || {};

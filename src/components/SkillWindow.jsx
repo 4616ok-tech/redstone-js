@@ -37,7 +37,7 @@ export const describeStatus = (status, combat = {}) => {
     const head = `${name} ${chance}% · ${time}초 동안`;
     switch (status.type) {
         case "stun": return `${head} 못 움직임`;
-        case "freeze": return `${head} 얼림 (맞으면 풀림)`;
+        case "freeze": return `${head} 얼림 (스킬로 깨면 +${def.breakBonus ?? 30}%)`;
         case "slow": return `${head} 이동·공격 속도 -${power}%`;
         case "armor_down": return `${head} 받는 피해 +${power}%`;
         case "attack_down": return `${head} 공격력 -${power}%`;

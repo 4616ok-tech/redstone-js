@@ -253,7 +253,7 @@
     "statusFamilies": {"control": "행동 제한", "weaken": "약화", "erosion": "침식"},
     "statusResistCap": 90,
     "status": {
-      "freeze": {"name": "빙결", "family": "control", "color": "#66d9e8", "tint": "#7ee8ff"},
+      "freeze": {"name": "빙결", "family": "control", "color": "#66d9e8", "tint": "#7ee8ff", "breakBonus": 30, "breakColor": "#91a7ff"},
       "stun": {"name": "기절", "family": "control", "color": "#ffd43b", "tint": "#fff3a0"},
       "poison": {"name": "중독", "family": "erosion", "element": "poison", "color": "#da77f2", "tint": "#e0a8f5", "tick": 0.5, "maxStacks": 5},
       "armor_down": {"name": "방어 약화", "family": "weaken", "color": "#ff922b", "tint": "#ffb38a", "maxPower": 50, "clearedBy": ["defense"]},
