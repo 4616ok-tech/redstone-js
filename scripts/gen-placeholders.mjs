@@ -182,6 +182,33 @@ export const OUTFITS = {
     },
 };
 
+/** 보석 공명 모습: 옷 색이 바뀌고 몸 둘레가 빛남 */
+export const RESONANCE_OUTFITS = {
+    adventurer: { ...OUTFITS.adventurer, tunic: "#2b9a66", sleeve: "#1f7a50", glow: "#8ce99a" },
+    warrior: { ...OUTFITS.warrior, tunic: "#4a5560", sleeve: "#36404a", pants: "#2a2a30", glow: "#ff922b" },
+    archer: { ...OUTFITS.archer, tunic: "#3b5bdb", sleeve: "#2f4ab0", hair: "#e9c46a", glow: "#ffd43b" },
+    crafter: { ...OUTFITS.crafter, tunic: "#b197fc", sleeve: "#9775fa", apron: "#5f3dc4", glow: "#d0bfff" },
+};
+
+/** 몸 둘레 2px 에 빛 테두리 */
+const addGlow = (c, color) => {
+    const [r, g, b] = hex(color);
+    const src = Uint8ClampedArray.from(c.px);
+    const solid = (x, y) => x >= 0 && y >= 0 && x < c.w && y < c.h && src[(y * c.w + x) * 4 + 3] > 160;
+    for (let y = 0; y < c.h; y++)
+        for (let x = 0; x < c.w; x++) {
+            if (solid(x, y)) continue;
+            let near = 0;
+            for (let dy = -2; dy <= 2; dy++)
+                for (let dx = -2; dx <= 2; dx++) {
+                    if (!solid(x + dx, y + dy)) continue;
+                    near = Math.max(near, Math.max(Math.abs(dx), Math.abs(dy)) === 1 ? 2 : 1);
+                }
+            if (near) c.blend(x, y, [r, g, b, near === 2 ? 0.75 : 0.3]);
+        }
+    return c;
+};
+
 const WOOD = hex("#8b5a2b");
 const STEEL = hex("#a8b0b8");
 const STEEL_DARK = hex("#6c757d");
@@ -398,8 +425,11 @@ const drawHero = (outfit, dir, swing, bob, attack = null) => {
     return c;
 };
 
-const makeHeroSheet = (key) => {
-    const outfit = OUTFITS[key];
+const makeHeroSheet = (key, outfit = OUTFITS[key]) => {
+    const draw = (...args) => {
+        const c = drawHero(outfit, ...args);
+        return outfit.glow ? addGlow(c, outfit.glow) : c;
+    };
     const cols = 1 + RUN_SWING.length + ATTACK_POSES.length;
     const sheet = new Canvas(cols * HERO_W, HERO_DIRECTIONS.length * HERO_H);
     const frames = {};
@@ -416,15 +446,15 @@ const makeHeroSheet = (key) => {
     };
 
     HERO_DIRECTIONS.forEach((dir, row) => {
-        sheet.blit(drawHero(outfit, dir, 0, 0), 0, row * HERO_H);
+        sheet.blit(draw(dir, 0, 0), 0, row * HERO_H);
         animations[`stand_${dir}`] = [addFrame(`${key}_${dir}_stand`, 0, row)];
         animations[`run_${dir}`] = RUN_SWING.map((swing, i) => {
-            sheet.blit(drawHero(outfit, dir, swing, RUN_BOB[i]), (i + 1) * HERO_W, row * HERO_H);
+            sheet.blit(draw(dir, swing, RUN_BOB[i]), (i + 1) * HERO_W, row * HERO_H);
             return addFrame(`${key}_${dir}_run${i}`, i + 1, row);
         });
         animations[`attack_${dir}`] = ATTACK_POSES.map((pose, i) => {
             const col = 1 + RUN_SWING.length + i;
-            sheet.blit(drawHero(outfit, dir, 0, pose.bob, pose), col * HERO_W, row * HERO_H);
+            sheet.blit(draw(dir, 0, pose.bob, pose), col * HERO_W, row * HERO_H);
             return addFrame(`${key}_${dir}_attack${i}`, col, row);
         });
     });
@@ -948,6 +978,33 @@ const drawLevelUp = (t) => {
     return c;
 };
 
+/** 보석 공명(모습 바꾸기): 바닥 고리가 퍼지고 빛 기둥과 보석 조각이 솟음. 흰색이라 tint 로 색을 입힘 */
+const drawResonance = (t) => {
+    const W = 128, H = 144, cx = 64, cy = 128;
+    const c = new Canvas(W, H);
+    const k = t / 9;
+    const alpha = t < 6 ? 1 : 1 - (t - 5) / 5;
+    const r = 12 + k * 46;
+    for (let a = 0; a < 360; a += 2) {
+        const rad = a * Math.PI / 180;
+        const x = cx + Math.cos(rad) * r, y = cy + Math.sin(rad) * r * 0.38;
+        c.rect(x - 1, y - 1, 2, 2, hex("#ffffff", alpha));
+    }
+    const col = Math.max(0, 1 - Math.abs(t - 3) / 4);
+    for (let y = 0; y < cy; y++) {
+        const w = 10 * col * (0.4 + 0.6 * (y / cy));
+        c.rect(cx - w, y, w * 2, 1, hex("#ffffff", 0.35 * col * (y / cy)));
+    }
+    const rnd = makeRng(29);
+    for (let i = 0; i < 10; i++) {
+        const a = rnd() * Math.PI * 2, d = 10 + rnd() * 30;
+        const x = cx + Math.cos(a) * d * (0.5 + k), y = cy - 8 - k * (40 + rnd() * 60) + Math.sin(a) * d * 0.3;
+        const s2 = 2 + Math.round(rnd() * 2);
+        c.poly([[x, y - s2 - 1], [x + s2, y], [x, y + s2 + 1], [x - s2, y]], hex("#ffffff", alpha));
+    }
+    return c;
+};
+
 /** 데미지 숫자: 5x7 점 글꼴을 2배로 (하양: 몬스터가 받은 데미지, 노랑: 치명타, 빨강: 주인공이 받은 데미지, 초록: 회복) */
 const DIGIT_FONT = [
     ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
@@ -992,6 +1049,7 @@ const makeEffectSheet = () => {
         { name: "rain_hit", w: 40, h: 112, frames: range(6, drawRainHit) },
         { name: "heal", w: 72, h: 104, frames: range(8, drawHealFx) },
         { name: "levelup", w: 112, h: 160, frames: range(12, drawLevelUp) },
+        { name: "resonance", w: 128, h: 144, frames: range(10, drawResonance) },
     ];
     for (const [key, colors] of Object.entries(DIGIT_COLORS)) {
         groups.push({ name: `digit_${key}`, w: 12, h: 16, frames: range(10, n => drawDigit(n, colors)) });
@@ -1022,6 +1080,10 @@ const main = () => {
         const hero = makeHeroSheet(key);
         write(`characters/${key}.png`, hero.sheet.png());
         write(`characters/${key}.json`, JSON.stringify(hero.json, null, 2) + "\n");
+        const name = `${key}_resonance`;
+        const form = makeHeroSheet(name, RESONANCE_OUTFITS[key]);
+        write(`characters/${name}.png`, form.sheet.png());
+        write(`characters/${name}.json`, JSON.stringify(form.json, null, 2) + "\n");
     }
 
     for (const key of Object.keys(MONSTER_SPRITES)) {

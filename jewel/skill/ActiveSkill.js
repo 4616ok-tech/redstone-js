@@ -1,5 +1,7 @@
 import * as PIXI from "pixi.js";
 
+import { toColor } from "../Effects";
+
 /**
  * 실행 중인 스킬 하나.
  * 엔진 원작 코드 game/skill/ActiveSkill.js 의 동작을 옮겼습니다. 원작 코드의 종류 이름과의 대응:
@@ -162,6 +164,7 @@ export default class ActiveSkill {
         this.sprite = new PIXI.Sprite(fx.textures[0]);
         const [ax, ay] = fx.def.anchor || [0.5, 0.5];
         this.sprite.anchor.set(ax, ay);
+        if (this.skill.missileTint) this.sprite.tint = toColor(this.skill.missileTint);
         this.effects.layer.addChild(this.sprite);
         this.lastDistance = Infinity;
         this.waitTrigger = false;
@@ -256,6 +259,8 @@ export default class ActiveSkill {
             });
         };
         const played = this.effects.anim(def.effect, x, y, {
+            tint: def.tint ?? null,
+            scale: def.effectScale ?? 1,
             onFrame: (frame) => {
                 if (frame === damageFrame) strike();
                 if (fx && frame === fx.textures.length - 1) onEnd?.();
@@ -332,7 +337,7 @@ export default class ActiveSkill {
 
     castSelfArea() {
         const { caster, skill } = this;
-        if (skill.effect) this.effects.anim(skill.effect, 0, 0, { follow: caster });
+        if (skill.effect) this.effects.anim(skill.effect, 0, 0, { follow: caster, tint: skill.tint ?? null, scale: skill.effectScale ?? 1 });
         if (skill.shake) this.manager.game.shake(skill.shake);
         this.combat.strikeArea(caster.x, caster.y, skill.radius ?? 100, skill.power ?? 1, {
             hitEffect: skill.hitEffect ?? "hit",

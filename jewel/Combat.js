@@ -59,12 +59,12 @@ export default class Combat {
 
     /** @returns {SkillDef} */
     get basicDef() {
-        return this.hero.job.def.basicAttack || DEFAULT_BASIC;
+        return this.hero.formDef.basicAttack || DEFAULT_BASIC;
     }
 
-    /** 단축키 칸 번호 → 그 칸의 스킬 (직업의 skills 순서대로 Q W E R A S D F) */
+    /** 단축키 칸 번호 → 그 칸의 스킬 (지금 모습의 skills 순서대로 Q W E R A S D F) */
     skillAt(index) {
-        const key = this.hero?.job.def.skills?.[index];
+        const key = this.hero?.formDef.skills?.[index];
         const skill = key && this.skills[key];
         return skill ? { key, skill } : null;
     }

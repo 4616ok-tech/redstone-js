@@ -30,7 +30,11 @@ const KEYS = {
  *   stats?: { hp?: number, mp?: number, attack?: number, defense?: number, crit?: number, evade?: number },
  *   weapon?: string, startItems?: string[], basicAttack?: BasicAttackDef, skills?: string[],
  * }} JobDef manifest.json 의 jobs 항목
- * @typedef {{ key: string, def: JobDef, sheet: PIXI.Spritesheet }} Job
+ * @typedef {{
+ *   name: string, spritesheet: string, color?: string, mpDrain?: number,
+ *   bonus?: Record<string, number>, basicAttack?: BasicAttackDef, skills?: string[],
+ * }} ResonanceDef 보석 공명(두 번째 모습). bonus.attackRate 는 공격력 % 증가, 나머지는 능력치에 더함
+ * @typedef {{ key: string, def: JobDef, sheet: PIXI.Spritesheet, resonanceSheet: PIXI.Spritesheet | null }} Job
  */
 
 const ACTIONS = ["stand", "run"];
@@ -54,16 +58,19 @@ export default class Hero {
      * @returns {Promise<Job>}
      */
     static async loadJob(key, def) {
-        if (!def?.spritesheet) {
-            throw new Error(`manifest.json 의 jobs.${key} 에 spritesheet 가 없습니다.`);
-        }
-        const sheet = await ResourceManager.loadSpritesheet(ResourceManager.url(def.spritesheet));
-        const missing = ACTIONS.flatMap(action => DIRECTIONS.map(dir => `${action}_${dir}`))
-            .filter(name => !sheet.animations[name]?.length);
-        if (missing.length) {
-            throw new Error(`직업 "${def.name || key}" 스프라이트시트에 애니메이션이 없습니다: ${missing.join(", ")}`);
-        }
-        return { key, def, sheet };
+        const load = async (src, label) => {
+            if (!src) throw new Error(`manifest.json 의 jobs.${key} 에 ${label}spritesheet 가 없습니다.`);
+            const sheet = await ResourceManager.loadSpritesheet(ResourceManager.url(src));
+            const missing = ACTIONS.flatMap(action => DIRECTIONS.map(dir => `${action}_${dir}`))
+                .filter(name => !sheet.animations[name]?.length);
+            if (missing.length) {
+                throw new Error(`직업 "${def.name || key}" ${label}스프라이트시트에 애니메이션이 없습니다: ${missing.join(", ")}`);
+            }
+            return sheet;
+        };
+        const sheet = await load(def?.spritesheet, "");
+        const resonanceSheet = def.resonance ? await load(def.resonance.spritesheet, "resonance.") : null;
+        return { key, def, sheet, resonanceSheet };
     }
 
     /** @param {Job} job */
@@ -120,6 +127,7 @@ export default class Hero {
         this.attackAnim = null;
         if (this.action === "attack") this.action = "stand";
         this.job = job;
+        this.form = "base";
         this.sheet = job.sheet;
         const [ax, ay] = job.def.anchor || [0.5, 1];
         this.sprite.anchor.set(ax, ay);
@@ -127,6 +135,39 @@ export default class Hero {
         this.sprite.textures = this.getFrames(this.action, this.direction);
         this.sprite.play();
         this.recalcStats();
+    }
+
+    /** 보석 공명 중인지 */
+    get resonating() {
+        return this.form === "resonance";
+    }
+
+    /** 지금 모습의 정의 (공명 중이면 basicAttack·skills 가 공명 것으로 바뀜) */
+    get formDef() {
+        const def = this.job.def;
+        if (!this.resonating || !def.resonance) return def;
+        return {
+            ...def,
+            basicAttack: def.resonance.basicAttack || def.basicAttack,
+            skills: def.resonance.skills || def.skills,
+        };
+    }
+
+    /**
+     * 모습 바꾸기 (base ↔ resonance)
+     * @returns {boolean} 바꿨으면 true
+     */
+    setForm(form) {
+        const sheet = form === "resonance" ? this.job.resonanceSheet : this.job.sheet;
+        if (!sheet || form === this.form) return false;
+        this.form = form;
+        this.sheet = sheet;
+        this.attackAnim = null;
+        if (this.action === "attack") this.action = "stand";
+        this.sprite.textures = this.getFrames(this.action, this.direction);
+        this.sprite.play();
+        this.recalcStats();
+        return true;
     }
 
     /**
@@ -174,6 +215,14 @@ export default class Hero {
                 if (stat in s) s[stat] += value;
             }
         }
+        let attackRate = 0;
+        const resonance = this.resonating ? def.resonance : null;
+        for (const [stat, value] of Object.entries(resonance?.bonus || {})) {
+            if (stat === "attackRate") attackRate += value;
+            else if (stat in s) s[stat] += value;
+        }
+        s.attack *= 1 + attackRate / 100;
+        if (resonance) s.mpRegen = -(resonance.mpDrain ?? 2); // 공명 중에는 MP 가 줄어듦
         s.crit = Math.min(60, s.crit);
         s.evade = Math.min(50, s.evade);
         this.stats = s;
@@ -325,8 +374,9 @@ export default class Hero {
     tickStatus(dt) {
         if (this.alive) {
             this.hp = Math.min(this.maxHp, this.hp + this.stats.hpRegen * dt);
-            this.mp = Math.min(this.maxMp, this.mp + this.stats.mpRegen * dt);
+            this.mp = Math.max(0, Math.min(this.maxMp, this.mp + this.stats.mpRegen * dt));
         }
+        this.formCooldown = Math.max(0, (this.formCooldown ?? 0) - dt);
         this.potionTimer = Math.max(0, this.potionTimer - dt);
         for (const key in this.cooldowns) {
             this.cooldowns[key] = Math.max(0, this.cooldowns[key] - dt);

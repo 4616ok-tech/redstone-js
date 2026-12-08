@@ -20,9 +20,15 @@ const ENGINE_REPOSITORY_URL = "https://github.com/LostMyCode/redstone-js";
 const HOTKEYS = {
     Digit1: (game) => game.itemActions.quickPotion("hp"),
     Digit2: (game) => game.itemActions.quickPotion("mp"),
+    Tab: (game) => game.toggleForm(),
     KeyI: (game) => game.toggleWindow("bag"),
     Escape: (game) => game.toggleWindow("all", "close"),
 };
+
+/** 모습을 바꾼 뒤 다시 바꿀 수 있을 때까지 (초) */
+const FORM_COOLDOWN = 1.5;
+/** 공명하려면 이만큼 MP 가 있어야 함 */
+const RESONANCE_MIN_MP = 10;
 
 /** 마지막으로 고른 직업을 저장하는 브라우저 저장소 키 */
 const JOB_STORAGE_KEY = "jewel_job";
@@ -227,9 +233,46 @@ class Game {
         return true;
     }
 
+    /** 보석 공명: 기본 모습 ↔ 공명 모습 (Tab) */
+    toggleForm() {
+        const hero = this.hero;
+        if (!hero?.alive) return false;
+        const resonance = hero.job.def.resonance;
+        if (!resonance || !hero.job.resonanceSheet) {
+            this.combat.note("공명할 수 없습니다");
+            return false;
+        }
+        if (hero.formCooldown > 0) return false;
+        const toResonance = !hero.resonating;
+        if (toResonance && hero.mp < RESONANCE_MIN_MP) {
+            this.combat.note("MP 부족", 0x74c0fc);
+            return false;
+        }
+        this.setHeroForm(toResonance ? "resonance" : "base");
+        return true;
+    }
+
+    setHeroForm(form, message = null) {
+        const hero = this.hero;
+        if (!hero.setForm(form)) return;
+        const resonance = hero.job.def.resonance;
+        hero.formCooldown = FORM_COOLDOWN;
+        // 모습마다 스킬이 달라서 스킬 사용 대기는 기본 공격으로 바꿈
+        if (hero.intent?.kind === "skill") hero.intent = { kind: "basic" };
+        const color = form === "resonance" ? resonance.color : "#ffffff";
+        this.effects.anim("resonance", 0, 0, { follow: hero, tint: color });
+        const name = form === "resonance" ? `${resonance.name}의 모습` : hero.job.def.name || hero.job.key;
+        this.effects.text(hero.x, hero.y - 70, name, color, { size: 15, life: 1.1, rise: 26 });
+        if (message) this.message(message);
+        this.sound?.play("transform");
+        this.showJob();
+    }
+
     showJob() {
-        const job = this.hero.job;
-        updateDisplayLog("job", `직업: ${job.def.name || job.key}`);
+        const hero = this.hero;
+        const job = hero.job;
+        const form = hero.resonating ? ` (${job.def.resonance.name})` : "";
+        updateDisplayLog("job", `직업: ${job.def.name || job.key}${form}`);
     }
 
     /** 화면 가운데 안내 문구 (src/components/Hud.jsx 가 표시) */
@@ -245,6 +288,7 @@ class Game {
 
     onHeroDied() {
         this.combat.cancel();
+        if (this.hero.resonating) this.setHeroForm("base");
         this.monsters.calmAll();
         const delay = ResourceManager.manifest.respawnDelay ?? 2.5;
         this.message("쓰러졌습니다. 잠시 후 출발 지점에서 다시 일어납니다.");
@@ -270,6 +314,12 @@ class Game {
             maxMp: hero.maxMp,
             alive: hero.alive,
             gold: hero.inventory.gold,
+            form: hero.job.def.resonance && {
+                active: hero.resonating,
+                name: hero.job.def.resonance.name,
+                color: hero.job.def.resonance.color,
+                cooldown: hero.formCooldown ?? 0,
+            },
             potions: {
                 hp: this.itemActions.potionCount("hp"),
                 mp: this.itemActions.potionCount("mp"),
@@ -380,6 +430,7 @@ class Game {
         const approaching = !moved && (hero.goal ? this.updateGoal(dt) : this.combat.update(dt));
         if (!moved && !approaching) hero.idle();
         hero.tickStatus(dt);
+        if (hero.resonating && hero.mp <= 0) this.setHeroForm("base", "MP 가 바닥나서 원래 모습으로 돌아왔습니다.");
         this.skillManager.update(dt);
 
         this.monsters.update(dt, {

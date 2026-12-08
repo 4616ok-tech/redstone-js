@@ -153,6 +153,26 @@ const PotionSlot = ({ label, stat, icon, count }) => (
     </button>
 );
 
+/** 보석 공명 단추 (Tab) */
+const FormSlot = ({ form }) => (
+    <button
+        id="hud-form"
+        data-active={form.active ? "1" : "0"}
+        title={`보석 공명: ${form.name}의 모습 (Tab) — 공명 중에는 MP 가 줄어듭니다`}
+        onClick={(e) => { e.currentTarget.blur(); Game.toggleForm(); }}
+        style={{
+            position: "relative", width: 46, height: 46, padding: 0, color: "#fff", fontFamily: FONT, fontSize: 11, lineHeight: 1.1,
+            background: form.active ? `${form.color}55` : "rgba(255, 255, 255, 0.08)",
+            border: `2px solid ${form.color}`, borderRadius: 4, cursor: "pointer", pointerEvents: "auto",
+            boxShadow: form.active ? `0 0 10px ${form.color}` : "none",
+        }}
+    >
+        <span style={{ position: "absolute", left: 3, top: 1, fontSize: 9, fontWeight: "bold", opacity: 0.8 }}>Tab</span>
+        <span style={{ display: "block", paddingTop: 10 }}>{form.active ? "공명 중" : form.name}</span>
+        {form.cooldown > 0 && <span style={{ position: "absolute", inset: 0, background: "rgba(0, 0, 0, 0.45)" }} />}
+    </button>
+);
+
 /** 화면 아래 HP·MP·경험치와 스킬 칸, 위쪽 공격 대상, 가운데 안내 문구 */
 export default function Hud() {
     const [hud, setHud] = useState(() => Game.getHud());
@@ -193,6 +213,8 @@ export default function Hud() {
                     <Bar id="hud-exp" label="EXP" value={hud.exp} max={hud.expToNext} color="#9d4edd" />
                 </div>
                 <div style={styles.slots}>
+                    {hud.form && <FormSlot form={hud.form} />}
+                    {hud.form && <div style={styles.gap} />}
                     {hud.slots.slice(0, 4).map(slot => <SkillSlot key={slot.label} slot={slot} />)}
                     <div style={styles.gap} />
                     {hud.slots.slice(4).map(slot => <SkillSlot key={slot.label} slot={slot} />)}

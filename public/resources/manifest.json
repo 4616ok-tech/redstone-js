@@ -17,6 +17,25 @@
       "startItems": ["old_dagger"],
       "basicAttack": {"type": "continuous", "shots": 3, "missile": "dagger", "speed": 900, "power": 0.45, "range": 300, "cooldown": 0.8, "hitEffect": "hit"},
       "skills": ["fan_throw", "shockwave", "first_aid"],
+      "resonance": {
+        "name": "질풍",
+        "spritesheet": "characters/adventurer_resonance.json",
+        "color": "#8ce99a",
+        "mpDrain": 2,
+        "bonus": {"attackRate": 15, "speed": 15, "attackSpeed": 15},
+        "basicAttack": {
+          "type": "continuous",
+          "shots": 4,
+          "missile": "dagger",
+          "missileTint": "#8ce99a",
+          "speed": 1100,
+          "power": 0.4,
+          "range": 320,
+          "cooldown": 0.7,
+          "hitEffect": "hit"
+        },
+        "skills": ["gale_blades", "cyclone", "first_aid"]
+      },
       "attackFps": 12,
       "triggerFrame": 1
     },
@@ -31,6 +50,15 @@
       "startItems": ["practice_sword"],
       "basicAttack": {"type": "melee", "hits": 2, "power": 0.6, "range": 60, "cooldown": 0.8, "hitEffect": "hit"},
       "skills": ["whirl", "shield_bash", "first_aid"],
+      "resonance": {
+        "name": "강철",
+        "spritesheet": "characters/warrior_resonance.json",
+        "color": "#ff922b",
+        "mpDrain": 2,
+        "bonus": {"attackRate": 20, "defense": 8},
+        "basicAttack": {"type": "melee", "hits": 3, "power": 0.55, "range": 65, "cooldown": 0.8, "hitEffect": "hit"},
+        "skills": ["earth_split", "steel_whirl", "first_aid"]
+      },
       "attackFps": 12,
       "triggerFrame": 1
     },
@@ -45,6 +73,25 @@
       "startItems": ["wood_bow"],
       "basicAttack": {"type": "continuous", "shots": 1, "missile": "arrow", "speed": 1100, "power": 1.0, "range": 320, "cooldown": 0.7, "hitEffect": "hit"},
       "skills": ["twin_arrow", "arrow_shower", "first_aid"],
+      "resonance": {
+        "name": "별빛",
+        "spritesheet": "characters/archer_resonance.json",
+        "color": "#ffd43b",
+        "mpDrain": 2,
+        "bonus": {"attackRate": 15, "crit": 8},
+        "basicAttack": {
+          "type": "continuous",
+          "shots": 2,
+          "missile": "arrow",
+          "missileTint": "#ffd43b",
+          "speed": 1200,
+          "power": 0.65,
+          "range": 360,
+          "cooldown": 0.7,
+          "hitEffect": "hit"
+        },
+        "skills": ["star_volley", "meteor_rain", "first_aid"]
+      },
       "attackFps": 12,
       "triggerFrame": 1
     },
@@ -59,6 +106,25 @@
       "startItems": ["cloth_pouch"],
       "basicAttack": {"type": "continuous", "shots": 2, "missile": "gem", "speed": 800, "power": 0.6, "range": 280, "cooldown": 0.8, "hitEffect": "hit"},
       "skills": ["gem_throw", "crystal_burst", "first_aid"],
+      "resonance": {
+        "name": "수정",
+        "spritesheet": "characters/crafter_resonance.json",
+        "color": "#d0bfff",
+        "mpDrain": 2.5,
+        "bonus": {"attackRate": 20, "crit": 3},
+        "basicAttack": {
+          "type": "continuous",
+          "shots": 3,
+          "missile": "gem",
+          "missileTint": "#d0bfff",
+          "speed": 850,
+          "power": 0.55,
+          "range": 300,
+          "cooldown": 0.8,
+          "hitEffect": "hit"
+        },
+        "skills": ["crystal_rain", "grand_burst", "first_aid"]
+      },
       "attackFps": 12,
       "triggerFrame": 1
     }
@@ -100,7 +166,8 @@
       "levelup": {"frames": ["levelup"], "fps": 12, "anchor": [0.5, 0.91]},
       "dagger": {"frames": ["missile_dagger"], "anchor": [0.5, 0.5]},
       "arrow": {"frames": ["missile_arrow"], "anchor": [0.5, 0.5]},
-      "gem": {"frames": ["missile_gem"], "anchor": [0.5, 0.5], "spin": true}
+      "gem": {"frames": ["missile_gem"], "anchor": [0.5, 0.5], "spin": true},
+      "resonance": {"frames": ["resonance"], "fps": 16, "anchor": [0.5, 0.89]}
     },
     "digits": {"white": "digit_w", "yellow": "digit_y", "red": "digit_r", "green": "digit_g", "width": 10}
   },
@@ -316,7 +383,120 @@
       "cooldown": 6,
       "color": "#c77dff"
     },
-    "first_aid": {"name": "응급 처치", "type": "heal", "effect": "heal", "heal": 0.3, "mp": 15, "cooldown": 10, "color": "#80ed99"}
+    "first_aid": {"name": "응급 처치", "type": "heal", "effect": "heal", "heal": 0.3, "mp": 15, "cooldown": 10, "color": "#80ed99"},
+    "gale_blades": {
+      "name": "질풍 칼날",
+      "type": "continuous",
+      "shots": 9,
+      "missile": "dagger",
+      "missileTint": "#8ce99a",
+      "speed": 1100,
+      "power": 0.5,
+      "range": 320,
+      "mp": 8,
+      "cooldown": 2.5,
+      "color": "#8ce99a"
+    },
+    "cyclone": {
+      "name": "회오리",
+      "type": "self_area",
+      "effect": "whirl",
+      "tint": "#8ce99a",
+      "effectScale": 1.15,
+      "power": 1.6,
+      "radius": 130,
+      "shake": 3,
+      "mp": 10,
+      "cooldown": 4,
+      "color": "#8ce99a"
+    },
+    "earth_split": {
+      "name": "대지 가르기",
+      "type": "explosion",
+      "effect": "shock",
+      "tint": "#ff922b",
+      "effectScale": 1.2,
+      "power": 2.0,
+      "radius": 120,
+      "range": 180,
+      "shake": 6,
+      "mp": 10,
+      "cooldown": 4,
+      "color": "#ff922b"
+    },
+    "steel_whirl": {
+      "name": "강철 회전",
+      "type": "self_area",
+      "effect": "whirl",
+      "tint": "#ffc078",
+      "power": 1.8,
+      "radius": 120,
+      "knockback": 40,
+      "shake": 4,
+      "mp": 12,
+      "cooldown": 4,
+      "color": "#ff922b"
+    },
+    "star_volley": {
+      "name": "별빛 화살",
+      "type": "continuous",
+      "shots": 5,
+      "missile": "arrow",
+      "missileTint": "#ffd43b",
+      "speed": 1200,
+      "power": 0.8,
+      "range": 360,
+      "mp": 8,
+      "cooldown": 2.5,
+      "color": "#ffd43b"
+    },
+    "meteor_rain": {
+      "name": "유성우",
+      "type": "rain",
+      "effect": "rain_hit",
+      "tint": "#ffd43b",
+      "power": 0.6,
+      "radius": 140,
+      "strikeRadius": 45,
+      "strikes": 10,
+      "duration": 2,
+      "period": 2,
+      "range": 380,
+      "mp": 16,
+      "cooldown": 7,
+      "color": "#ffd43b"
+    },
+    "crystal_rain": {
+      "name": "수정 비",
+      "type": "rain",
+      "effect": "crystal_explosion",
+      "effectScale": 0.45,
+      "power": 0.7,
+      "radius": 130,
+      "strikeRadius": 50,
+      "strikes": 5,
+      "duration": 1.5,
+      "period": 4,
+      "range": 320,
+      "mp": 14,
+      "cooldown": 6,
+      "color": "#d0bfff"
+    },
+    "grand_burst": {
+      "name": "대폭발",
+      "type": "explosion",
+      "effect": "crystal_explosion",
+      "tint": "#e5dbff",
+      "effectScale": 1.3,
+      "power": 2.6,
+      "radius": 140,
+      "range": 320,
+      "castingTime": 0.25,
+      "shake": 8,
+      "mp": 20,
+      "cooldown": 8,
+      "color": "#d0bfff"
+    }
   },
   "monsters": {
     "jelly": {

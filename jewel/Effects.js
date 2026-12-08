@@ -102,11 +102,11 @@ export default class Effects {
     /**
      * 스프라이트시트 애니메이션을 한 번 재생
      * @param {string} name manifest.json 의 effects.anims 이름
-     * @param {{ follow?: { x: number, y: number }, scale?: number, onFrame?: (frame: number) => void }} [options]
-     *   follow: 이 대상의 위치를 기준으로 (x, y) 만큼 떨어진 곳에 따라다님
+     * @param {{ follow?: { x: number, y: number }, scale?: number, tint?: number | string | null, onFrame?: (frame: number) => void }} [options]
+     *   follow: 이 대상의 위치를 기준으로 (x, y) 만큼 떨어진 곳에 따라다님 / tint: 그림 색을 곱해서 바꿈
      * @returns {boolean} 재생했으면 true
      */
-    anim(name, x, y, { follow = null, scale = 1, onFrame = null } = {}) {
+    anim(name, x, y, { follow = null, scale = 1, tint = null, onFrame = null } = {}) {
         const fx = this.get(name);
         if (!fx) return false;
         const { def, textures } = fx;
@@ -114,6 +114,7 @@ export default class Effects {
         const [ax, ay] = def.anchor || [0.5, 0.5];
         sprite.anchor.set(ax, ay);
         sprite.scale.set(scale);
+        if (tint != null) sprite.tint = toColor(tint);
         const place = () => sprite.position.set(Math.round((follow?.x ?? 0) + x), Math.round((follow?.y ?? 0) + y));
         place();
         const fps = def.fps || 12;
