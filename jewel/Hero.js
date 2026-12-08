@@ -13,11 +13,12 @@ export const directionFromVector = (dx, dy) => {
     return DIRECTIONS[(sector + 8) % 8];
 };
 
+/** 이동 키. Q W E R A S D F 는 스킬 단축키로 쓰므로 이동에는 방향키만 사용 */
 const KEYS = {
-    up: ["ArrowUp", "w", "W"],
-    down: ["ArrowDown", "s", "S"],
-    left: ["ArrowLeft", "a", "A"],
-    right: ["ArrowRight", "d", "D"],
+    up: ["ArrowUp"],
+    down: ["ArrowDown"],
+    left: ["ArrowLeft"],
+    right: ["ArrowRight"],
 };
 
 /**
@@ -78,7 +79,7 @@ export default class Hero {
         this.sprite.play();
     }
 
-    /** 키보드(방향키/WASD)가 우선, 없으면 마우스를 누르고 있는 방향 */
+    /** 키보드(방향키)가 우선, 없으면 마우스를 누르고 있는 방향 */
     readInput() {
         const has = (dir) => KEYS[dir].some(key => Listener.pressingKeys.has(key));
         const kx = (has("right") ? 1 : 0) - (has("left") ? 1 : 0);
