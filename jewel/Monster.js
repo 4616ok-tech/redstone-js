@@ -16,6 +16,8 @@ const WANDER_RADIUS = 120;
 const LEASH_RANGE = 500;
 const HIT_FLASH = 0.12;
 const KNOCKBACK_TIME = 0.15;
+/** 쓰러진 뒤 그 자리에 남아 있는 시간, 사라지는 시간 */
+const CORPSE_TIME = 1.2;
 const DEATH_FADE = 0.4;
 const SPAWN_FADE = 0.4;
 const ATTACK_LUNGE = 0.2;
@@ -25,7 +27,7 @@ const dist = (ax, ay, bx, by) => Math.hypot(bx - ax, by - ay);
 
 /**
  * 몬스터 하나. 스프라이트시트는 오른쪽을 보는 그림이고, 왼쪽으로 갈 때 좌우를 뒤집습니다.
- * 애니메이션: idle(가만히), move(이동)
+ * 애니메이션: idle(가만히), move(이동), die(쓰러짐, 없으면 흐려지며 사라짐)
  *
  * 상태: idle(쉬기) → wander(돌아다니기) → chase(쫓기/공격) → return(집으로 돌아가기) → dead(쓰러짐)
  */
@@ -105,7 +107,11 @@ export default class Monster {
 
     /** 쓰러지는 연출이 끝나기 전까지는 보임 */
     get shown() {
-        return this.alive || this.deadTime < DEATH_FADE;
+        return this.alive || this.deadTime < this.corpseTime + DEATH_FADE;
+    }
+
+    get corpseTime() {
+        return this.sheet.animations.die?.length ? CORPSE_TIME : 0;
     }
 
     contains(px, py, padding = 6) {
@@ -155,8 +161,19 @@ export default class Monster {
         this.deadTime = 0;
         this.respawnTimer = this.def.respawn ?? 10;
         this.knockTimer = 0;
+        this.flashTimer = 0;
+        this.sprite.tint = 0xffffff;
         this.hpBar.visible = false;
-        this.sprite.stop();
+        const die = this.sheet.animations.die;
+        if (die?.length) {
+            this.anim = "die";
+            this.sprite.textures = die;
+            this.sprite.loop = false;
+            this.sprite.animationSpeed = 0.2;
+            this.sprite.gotoAndPlay(0);
+        } else {
+            this.sprite.stop();
+        }
     }
 
     respawn() {
@@ -167,7 +184,10 @@ export default class Monster {
         this.waitTime = 1 + Math.random() * 2;
         this.spawnFade = SPAWN_FADE;
         this.container.alpha = 0;
-        this.sprite.play();
+        this.sprite.loop = true;
+        this.sprite.animationSpeed = 0.12;
+        this.anim = null;
+        this.setAnim("idle");
     }
 
     /**
@@ -179,7 +199,7 @@ export default class Monster {
 
         if (this.state === "dead") {
             this.deadTime += dt;
-            this.container.alpha = Math.max(0, 1 - this.deadTime / DEATH_FADE);
+            this.container.alpha = Math.max(0, Math.min(1, 1 - (this.deadTime - this.corpseTime) / DEATH_FADE));
             this.respawnTimer -= dt;
             if (this.respawnTimer <= 0) this.respawn();
             this.sync();

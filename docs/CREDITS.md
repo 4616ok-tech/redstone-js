@@ -18,5 +18,6 @@
 | `public/resources/objects/*.png` | `scripts/gen-placeholders.mjs`로 생성 | 이 저장소와 같음 | 임시 |
 | `public/resources/characters/*.png`, `*.json` (직업 4종) | `scripts/gen-placeholders.mjs`로 생성 | 이 저장소와 같음 | 임시 |
 | `public/resources/monsters/*.png`, `*.json` (몬스터 3종) | `scripts/gen-placeholders.mjs`로 생성 | 이 저장소와 같음 | 임시 |
+| `public/resources/effects/effects.png`, `effects.json` (이펙트, 데미지 숫자) | `scripts/gen-placeholders.mjs`로 생성 | 이 저장소와 같음 | 임시 |
 | `public/resources/maps/meadow.tmj` | `scripts/gen-placeholders.mjs`로 생성 | 이 저장소와 같음 | 임시 |
 | `public/favicon.png` | `scripts/gen-placeholders.mjs`로 생성 | 이 저장소와 같음 | 임시 |

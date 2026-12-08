@@ -32,9 +32,6 @@ const KEYS = {
 
 const ACTIONS = ["stand", "run"];
 
-/** 공격할 때 앞으로 튀어나가는 시간(초)과 거리(px) */
-const LUNGE_TIME = 0.18;
-const LUNGE_DISTANCE = 8;
 const HIT_FLASH = 0.15;
 
 /** 레벨·경험치를 저장하는 브라우저 저장소 키 */
@@ -42,7 +39,7 @@ const PROGRESS_STORAGE_KEY = "jewel_progress";
 
 /**
  * 주인공. 스프라이트시트의 애니메이션 이름은 `<동작>_<방향>` 규칙을 따릅니다.
- * 동작: stand(서 있기), run(달리기) / 방향: DIRECTIONS
+ * 동작: stand(서 있기), run(달리기), attack(공격, 없으면 서 있기 그림으로 대신) / 방향: DIRECTIONS
  * 직업(Job)마다 스프라이트시트·이동 속도·능력치·스킬이 다르고, setJob() 으로 바꿀 수 있습니다.
  * 레벨과 경험치는 직업과 상관없이 이어집니다.
  */
@@ -92,10 +89,11 @@ export default class Hero {
         this.basicTimer = 0;
         /** 몬스터를 눌러 공격을 시작했으면, 마우스를 떼기 전까지 마우스로 움직이지 않음 */
         this.suppressMouseMove = false;
-        this.lungeTimer = 0;
-        this.lungeX = 0;
-        this.lungeY = 0;
         this.flashTimer = 0;
+        /** 공격 동작 중이면 { t, frames, fps, trigger, fired } */
+        this.attackAnim = null;
+        /** 이번 프레임에 공격 동작의 발사 프레임에 닿았으면 true (원작 코드의 isTriggerFrame) */
+        this.isTriggerFrame = false;
 
         this.setJob(job);
     }
@@ -109,6 +107,8 @@ export default class Hero {
      * @param {Job} job
      */
     setJob(job) {
+        this.attackAnim = null;
+        if (this.action === "attack") this.action = "stand";
         this.job = job;
         this.sheet = job.sheet;
         this.speed = job.def.speed ?? 240; // 초당 픽셀
@@ -181,6 +181,7 @@ export default class Hero {
         if (this.hp > 0) return false;
         this.alive = false;
         this.intent = null;
+        this.attackAnim = null;
         this.setState("stand", this.direction);
         this.sprite.stop();
         return true;
@@ -193,6 +194,7 @@ export default class Hero {
         this.mp = this.maxMp;
         this.cooldowns = {};
         this.basicTimer = 0;
+        this.attackAnim = null;
         this.setPosition(x, y);
         this.sprite.play();
     }
@@ -203,17 +205,59 @@ export default class Hero {
         return Math.round(this.hp - before);
     }
 
-    /** 공격 연출: 대상 쪽으로 살짝 튀어나감 */
-    lunge(tx, ty) {
+    get attacking() {
+        return !!this.attackAnim;
+    }
+
+    /**
+     * 공격 동작 시작 (원작 코드의 actor.action). 발사 프레임에 isTriggerFrame 이 한 번 true 가 됨
+     * @param {number} tx 바라볼 x
+     * @param {number} ty 바라볼 y
+     */
+    startAttack(tx, ty) {
         const dx = tx - this.x, dy = ty - this.y;
-        const d = Math.hypot(dx, dy) || 1;
-        this.lungeX = dx / d;
-        this.lungeY = dy / d;
-        this.lungeTimer = LUNGE_TIME;
+        const direction = Math.abs(dx) + Math.abs(dy) < 1 ? this.direction : directionFromVector(dx, dy);
+        const frames = this.sheet.animations[`attack_${direction}`] || this.sheet.animations[`stand_${direction}`];
+        const def = this.job.def;
+        this.attackAnim = {
+            t: 0,
+            frames,
+            fps: def.attackFps ?? 12,
+            trigger: Math.min(def.triggerFrame ?? 1, frames.length - 1),
+            fired: false,
+        };
+        this.action = "attack";
+        this.direction = direction;
+        this.sprite.textures = frames;
+        this.sprite.gotoAndStop(0);
+    }
+
+    cancelAttack() {
+        if (!this.attackAnim) return;
+        this.attackAnim = null;
+        this.setState("stand", this.direction);
+    }
+
+    updateAttack(dt) {
+        const anim = this.attackAnim;
+        if (!anim) return;
+        anim.t += dt;
+        const frame = Math.floor(anim.t * anim.fps);
+        if (!anim.fired && frame >= anim.trigger) {
+            anim.fired = true;
+            this.isTriggerFrame = true;
+        }
+        if (frame >= anim.frames.length) {
+            this.attackAnim = null;
+            this.setState("stand", this.direction);
+            return;
+        }
+        this.sprite.gotoAndStop(frame);
     }
 
     /** 대상 쪽을 바라봄 */
     face(tx, ty) {
+        if (this.attackAnim) return;
         const dx = tx - this.x, dy = ty - this.y;
         if (Math.abs(dx) + Math.abs(dy) < 1) return;
         this.setState("stand", directionFromVector(dx, dy));
@@ -229,7 +273,8 @@ export default class Hero {
             this.cooldowns[key] = Math.max(0, this.cooldowns[key] - dt);
         }
         this.basicTimer = Math.max(0, this.basicTimer - dt);
-        this.lungeTimer = Math.max(0, this.lungeTimer - dt);
+        this.isTriggerFrame = false;
+        this.updateAttack(dt);
         this.flashTimer = Math.max(0, this.flashTimer - dt);
         this.sprite.tint = !this.alive ? 0x777777 : this.flashTimer > 0 ? 0xff8080 : 0xffffff;
         this.sprite.alpha = this.alive ? 1 : 0.6;
@@ -304,6 +349,7 @@ export default class Hero {
 
     /** (dx, dy) 는 길이 1 인 방향 */
     move(dx, dy, dt, map) {
+        this.attackAnim = null;
         const step = this.speed * dt;
         const nextX = this.x + dx * step;
         const nextY = this.y + dy * step;
@@ -318,17 +364,21 @@ export default class Hero {
 
     /** 움직이지 않을 때 서 있는 모습으로 */
     idle() {
-        if (this.alive) this.setState("stand", this.direction);
+        if (this.alive && !this.attackAnim) this.setState("stand", this.direction);
     }
 
     syncSprite() {
-        const k = this.lungeTimer > 0 ? Math.sin(Math.PI * (1 - this.lungeTimer / LUNGE_TIME)) * LUNGE_DISTANCE : 0;
-        this.sprite.position.set(Math.round(this.x + this.lungeX * k), Math.round(this.y + this.lungeY * k));
+        this.sprite.position.set(Math.round(this.x), Math.round(this.y));
         this.sprite.zIndex = this.y;
     }
 
-    /** 몸통 가운데 높이 (투사체 출발점, 글자 위치) */
+    /** 그림에서 발 위로 보이는 몸 높이 */
+    get bodyHeight() {
+        return this.sprite.texture.height * this.sprite.anchor.y;
+    }
+
+    /** 몸통 가운데 높이 (투사체 도착점, 글자 위치) */
     get bodyY() {
-        return this.y - 30;
+        return this.y - this.bodyHeight * 0.55;
     }
 }

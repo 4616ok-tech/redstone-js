@@ -17,12 +17,13 @@ public/
     │   ├── <직업>.png           직업별 주인공 스프라이트시트 이미지
     │   └── <직업>.json          직업별 프레임/애니메이션 정의
     │                            (adventurer, warrior, archer, crafter)
-    └── monsters/
-        ├── <몬스터>.png         몬스터 스프라이트시트 이미지
-        └── <몬스터>.json        몬스터 프레임/애니메이션 정의 (jelly, crab, bat)
+    ├── monsters/
+    │   ├── <몬스터>.png         몬스터 스프라이트시트 이미지
+    │   └── <몬스터>.json        몬스터 프레임/애니메이션 정의 (jelly, crab, bat)
+    └── effects/
+        ├── effects.png          타격·폭발·투사체·회복·레벨 업 이펙트와 데미지 숫자
+        └── effects.json         이펙트 프레임/애니메이션 정의
 ```
-
-스킬은 그림 파일 없이 `manifest.json`의 수치와 색만으로 만들어집니다(이펙트는 코드로 그림, `jewel/Effects.js`).
 
 ## 기본 규칙
 
@@ -49,8 +50,10 @@ public/
       "speed": 240,
       "animationSpeed": 0.15,
       "stats": { "hp": 120, "mp": 50, "attack": 12 },
-      "basicAttack": { "type": "melee", "range": 60, "cooldown": 0.75 },
-      "skills": ["power_strike", "shockwave", "first_aid"]
+      "basicAttack": { "type": "continuous", "shots": 3, "missile": "dagger", "speed": 900, "power": 0.45, "range": 300, "cooldown": 0.8 },
+      "skills": ["fan_throw", "shockwave", "first_aid"],
+      "attackFps": 12,
+      "triggerFrame": 1
     }
   },
   "objects": {
@@ -59,8 +62,13 @@ public/
   "growth": { "expPerLevel": 20, "hp": 12, "mp": 5, "attack": 2 },
   "regen": { "hp": 2, "mp": 3 },
   "respawnDelay": 2.5,
+  "effects": {
+    "spritesheet": "effects/effects.json",
+    "anims": { "hit": { "frames": ["hit_a", "hit_b"], "fps": 24, "anchor": [0.5, 0.5] } },
+    "digits": { "white": "digit_w", "red": "digit_r", "green": "digit_g", "width": 10 }
+  },
   "skills": {
-    "power_strike": { "name": "강타", "type": "melee", "power": 1.8, "range": 70, "mp": 5, "cooldown": 2, "color": "#ffd166" }
+    "fan_throw": { "name": "부채 던지기", "type": "continuous", "shots": 7, "missile": "dagger", "speed": 900, "power": 0.5, "range": 300, "mp": 6, "cooldown": 2.5, "color": "#ffd166" }
   },
   "monsters": {
     "jelly": { "name": "초록 젤리", "spritesheet": "monsters/jelly.json", "anchor": [0.5, 0.9], "hp": 40, "attack": 4 }
@@ -81,12 +89,14 @@ public/
 | `jobs.<직업>.speed` | 이동 속도 (초당 픽셀) |
 | `jobs.<직업>.animationSpeed` | 애니메이션 속도. 화면 1프레임마다 넘어가는 장 수 (0.15 ≈ 60fps에서 초당 9장) |
 | `jobs.<직업>.stats` | 1레벨 능력치: `hp`, `mp`, `attack`(공격력) |
-| `jobs.<직업>.basicAttack` | 기본 공격 (몬스터를 클릭했을 때). [4. 직업](#4-직업주인공) 참고 |
+| `jobs.<직업>.basicAttack` | 기본 공격 (몬스터를 클릭했을 때). 형식은 스킬과 같음. [4. 직업](#4-직업주인공) 참고 |
+| `jobs.<직업>.attackFps`, `triggerFrame` | 공격 동작 속도, 발사 프레임 |
 | `jobs.<직업>.skills` | 스킬 이름 목록. 순서대로 Q W E R A S D F 칸에 들어감 (최대 8개) |
 | `objects` | 오브젝트 종류 이름 → 정의 (아래 [3. 오브젝트](#3-오브젝트) 참고) |
 | `growth` | 레벨 업: `expPerLevel`(다음 레벨까지 경험치 = 이 값 × 현재 레벨), 레벨마다 오르는 `hp` `mp` `attack` |
 | `regen` | 초당 자연 회복량 `hp`, `mp` |
 | `respawnDelay` | 주인공이 쓰러진 뒤 출발 지점에서 다시 일어나기까지 걸리는 시간(초) |
+| `effects` | 이펙트 그림과 데미지 숫자 (아래 [이펙트](#이펙트) 참고) |
 | `skills` | 스킬 이름 → 정의 (아래 [6. 스킬](#6-스킬) 참고) |
 | `monsters` | 몬스터 종류 이름 → 정의 (아래 [5. 몬스터](#5-몬스터) 참고) |
 
@@ -182,10 +192,10 @@ public/
 
 **파일**: `characters/<직업>.png` + `characters/<직업>.json` (PixiJS가 읽는 TexturePacker "JSON Hash" 형식)
 
-현재 이미지 배치 (240×512):
+현재 이미지 배치 (432×512):
 - 한 프레임: 48×64
 - **행** = 방향 (위에서부터) `down`, `down-left`, `left`, `up-left`, `up`, `up-right`, `right`, `down-right`
-- **열** = 서 있기 1장, 달리기 4장
+- **열** = 서 있기 1장, 달리기 4장, 공격 4장 (공격은 뒤로 젖힘 → 내지름 → 뻗은 채 → 돌아옴)
 
 **가장 쉬운 교체**: 같은 배치로 그린 PNG로 그 직업의 `<직업>.png`를 덮어쓰면 끝입니다.
 
@@ -194,10 +204,11 @@ public/
 ```
 stand_<방향>   서 있기 (1장 이상)
 run_<방향>     달리기 (1장 이상)
+attack_<방향>  공격 (없어도 됨. 없으면 서 있기 그림으로 대신함)
 <방향> = down, down-left, left, up-left, up, up-right, right, down-right
 ```
 
-직업마다 16개 애니메이션이 모두 있어야 합니다. 하나라도 없으면 화면에 어느 직업의 어떤 이름이 없는지 표시됩니다.
+직업마다 서 있기·달리기 16개 애니메이션이 모두 있어야 합니다. 하나라도 없으면 화면에 어느 직업의 어떤 이름이 없는지 표시됩니다.
 
 ```json
 {
@@ -219,28 +230,27 @@ TexturePacker나 Aseprite로 내보내면 `frames`와 `meta`는 자동으로 만
 **직업 추가**: 스프라이트시트(PNG + JSON)를 `characters/`에 넣고 → `manifest.json`의 `jobs`에 이름·경로·속도를 추가하면 직업 변경 패널에 바로 나타납니다.
 **직업 빼기**: `jobs`에서 지우면 됩니다. 저장된 직업이 없어졌으면 `defaultJob`으로 시작합니다.
 
-### 능력치·기본 공격·스킬
+### 능력치·공격·스킬
 
 | 직업 | HP | MP | 공격력 | 기본 공격 | 스킬 (Q / W / E) |
 |---|---|---|---|---|---|
-| 모험가 | 120 | 50 | 12 | 근접 | 강타 / 충격파 / 응급 처치 |
-| 전사 | 160 | 40 | 14 | 근접 | 회전 베기 / 방패 밀치기 / 응급 처치 |
-| 궁수 | 100 | 50 | 11 | 화살 (사거리 320) | 쌍화살 / 화살 소나기 / 응급 처치 |
-| 세공사 | 110 | 60 | 11 | 근접 | 보석 던지기 / 수정 폭발 / 응급 처치 |
+| 모험가 | 120 | 50 | 12 | 단검 3개 던지기 | 부채 던지기 / 충격파 / 응급 처치 |
+| 전사 | 160 | 40 | 14 | 칼로 2번 베기 | 회전 베기 / 방패 밀치기 / 응급 처치 |
+| 궁수 | 100 | 50 | 11 | 화살 1발 | 쌍화살 / 화살 소나기 / 응급 처치 |
+| 세공사 | 110 | 60 | 11 | 보석 2개 던지기 | 보석 던지기 / 수정 폭발 / 응급 처치 |
 
-`basicAttack` 항목:
+**공격 흐름** (엔진 원작 코드 `game/Player.js`, `game/actor/Actor.js`, `game/skill/*`의 방식을 옮김):
+몬스터를 누르면 사거리까지 다가가서 **공격 동작**을 시작하고, 동작의 **발사 프레임**(`triggerFrame`)에 스킬이 실행됩니다.
+투사체는 대상을 따라 날아가 닿는 순간 맞고, 맞은 자리에 타격 이펙트와 데미지 숫자가 나옵니다.
 
 | 항목 | 뜻 |
 |---|---|
-| `type` | `melee`(근접: 대상 앞까지 가서 벰) 또는 `projectile`(투사체를 쏨) |
-| `range` | 이 거리(픽셀) 안에 들어오면 공격 |
-| `cooldown` | 공격 간격(초) |
-| `shape`, `color` | 투사체 모양(`arrow` 화살, `gem` 보석, `orb` 구슬)과 색 (`projectile`일 때) |
+| `attackFps` | 공격 동작 속도 (초당 장 수) |
+| `triggerFrame` | 공격 동작에서 실제로 발사·타격하는 프레임 번호 (0부터) |
+| `basicAttack` | 기본 공격. 형식은 스킬과 같음 ([6. 스킬](#6-스킬)의 `continuous`, `melee` 등). `cooldown`은 공격 간격(초) |
 
 레벨과 경험치는 직업과 상관없이 이어지고 브라우저에 저장됩니다(`localStorage`의 `jewel_progress`).
 직업을 바꾸면 HP·MP는 바꾸기 전과 같은 비율로 유지됩니다.
-
-공격 동작 그림은 아직 없어서, 공격할 때 대상 쪽으로 살짝 튀어나가는 연출로 대신합니다.
 
 ## 5. 몬스터
 
@@ -254,6 +264,7 @@ TexturePacker나 Aseprite로 내보내면 `frames`와 `meta`는 자동으로 만
 
 - 그림은 **오른쪽을 보는 모습**으로 그립니다. 왼쪽으로 갈 때는 게임이 좌우를 뒤집습니다.
 - 필요한 애니메이션: `idle`(가만히), `move`(이동). 지금 임시 그림은 각각 4장
+- `die`(쓰러짐)는 없어도 됩니다. 있으면 한 번 재생하고 1.2초 동안 그 자리에 남았다가 사라지고, 없으면 바로 흐려지며 사라집니다.
 - 프레임 크기는 자유입니다(지금: 젤리 48×40, 게 56×40, 박쥐 48×48). 크기를 바꾸면 `anchor`를 발(그림자) 위치에 맞추세요.
 
 **출현 위치**: 맵(.tmj)의 오브젝트 레이어에 **점(Point) 오브젝트**를 찍고 **클래스(Class)**(Tiled 1.8 이하는 Type)에 몬스터 이름(`jelly` 등)을 적습니다.
@@ -278,40 +289,65 @@ TexturePacker나 Aseprite로 내보내면 `frames`와 `meta`는 자동으로 만
 
 ## 6. 스킬
 
-스킬은 그림 파일 없이 `manifest.json`의 `skills`에 수치와 색만 적어서 만듭니다.
+스킬은 `manifest.json`의 `skills`에 적습니다. 그림은 `effects`의 이펙트 이름으로 고릅니다([이펙트](#이펙트)).
 직업의 `skills` 목록에 이름을 넣으면 순서대로 Q W E R A S D F 칸에 들어갑니다. 화면 아래 스킬 칸을 클릭해도 됩니다.
 
 | 이름(key) | 스킬 | 종류 | 효과 | MP | 재사용 |
 |---|---|---|---|---|---|
-| `power_strike` | 강타 | 근접 | 공격력 ×1.8 | 5 | 2초 |
-| `shockwave` | 충격파 | 대상 범위 | 대상 주변 반경 90에 ×1.5 | 8 | 4초 |
-| `whirl` | 회전 베기 | 주변 범위 | 자기 주변 반경 110에 ×1.4 | 8 | 3초 |
-| `shield_bash` | 방패 밀치기 | 근접 | ×2.2, 60px 밀어냄 | 6 | 4초 |
-| `twin_arrow` | 쌍화살 | 투사체 | 화살 2발, 각 ×0.9 (근처에 다른 몬스터가 있으면 나눠 맞춤) | 5 | 1.5초 |
-| `arrow_shower` | 화살 소나기 | 대상 범위 | 반경 120에 ×1.2 | 12 | 6초 |
-| `gem_throw` | 보석 던지기 | 투사체 | ×1.6 | 6 | 2초 |
-| `crystal_burst` | 수정 폭발 | 대상 범위 | 반경 100에 ×1.8 | 14 | 6초 |
-| `first_aid` | 응급 처치 | 회복 | 최대 HP의 30% 회복 | 15 | 10초 |
+| `fan_throw` | 부채 던지기 | continuous | 단검 7개를 부채꼴로 던짐, 각 ×0.5 | 6 | 2.5초 |
+| `shockwave` | 충격파 | explosion | 대상 주변 반경 90에 ×1.5, 화면 흔들림 | 8 | 4초 |
+| `whirl` | 회전 베기 | self_area | 자기 주변 반경 110에 ×1.4 | 8 | 3초 |
+| `shield_bash` | 방패 밀치기 | melee | ×2.2, 60px 밀어냄 | 6 | 4초 |
+| `twin_arrow` | 쌍화살 | continuous | 화살 2발, 각 ×0.9 | 5 | 1.5초 |
+| `arrow_shower` | 화살 소나기 | rain | 대상 주변에 1.5초 동안 화살이 쏟아짐, 한 발에 ×0.5 | 12 | 6초 |
+| `gem_throw` | 보석 던지기 | continuous | 보석 3개, 각 ×0.7 | 6 | 2초 |
+| `crystal_burst` | 수정 폭발 | explosion | 수정이 떨어져 반경 100에 ×1.8, 화면 흔들림 | 14 | 6초 |
+| `first_aid` | 응급 처치 | heal | 최대 HP의 30% 회복 | 15 | 10초 |
 
 데미지 = 주인공 공격력 × `power` × 0.85~1.15
 
-`skills.<스킬>` 항목:
+**종류(`type`)** — 앞의 넷은 엔진 원작 코드 `game/skill/ActiveSkill.js`의 종류를 옮긴 것입니다(`jewel/skill/ActiveSkill.js`).
+
+| 종류 | 원작 코드 | 동작 | 쓰는 항목 |
+|---|---|---|---|
+| `continuous` | `SKILL_TYPE_BIT_GLIDER` | 발사 프레임에 투사체 `shots`발을 공격 방향의 수직으로 20px 간격 벌려 동시에 던짐 | `shots`, `missile`, `speed`, `power`, `hitEffect` |
+| (투사체) | `SKILL_TYPE_SPECIAL_MISSILE` | 대상을 따라 날아가다 더 가까워지지 않으면 맞음 | — |
+| `explosion` | `SKILL_TYPE_EXPLOSION_DEPEND_ON_IMAGE` | 발사 프레임 → `castingTime`초 뒤 폭발 그림, 그림의 데미지 프레임에 범위 타격 | `effect`, `radius`, `power`, `castingTime`, `shake` |
+| `rain` | `SKILL_TYPE_WATER_FALL` | 대상 둘레에 `strikes`번 떨어진 뒤, `duration`초 동안 1/60초마다 `1/(period+1)` 확률로 범위 안 무작위 위치에 떨어짐. 한 번에 반경 `strikeRadius` | `effect`, `radius`, `strikes`, `strikeRadius`, `duration`, `period`, `power` |
+| `melee` | (추가) | 발사 프레임에 대상을 `hits`번 때림 | `hits`, `power`, `knockback`, `hitEffect`, `shake` |
+| `self_area` | (추가) | 자기 주변 범위를 때림 | `effect`, `radius`, `power`, `hitEffect`, `shake` |
+| `heal` | (추가) | 최대 HP × `heal` 만큼 회복 | `effect`, `heal` |
+
+공통 항목: `name`(화면 이름), `range`(사거리, 멀면 다가간 뒤 사용), `mp`, `cooldown`(초), `color`(스킬 칸 테두리 색), `knockback`(밀어내는 거리 px), `shake`(화면 흔들림 세기 px)
+
+대상을 고르지 않고 스킬을 쓰면 사거리 안팎의 가장 가까운 몬스터를 자동으로 고릅니다.
+
+### 이펙트
+
+**파일**: `effects/effects.png` + `effects/effects.json` (애니메이션 이름은 JSON의 `animations`)
+
+`manifest.json`의 `effects.anims`에서 이펙트 이름 → 그림을 정합니다.
 
 | 항목 | 뜻 |
 |---|---|
-| `name` | 화면에 보이는 이름 (스킬 칸, 사용할 때 머리 위) |
-| `type` | `melee`(근접), `projectile`(투사체), `target_area`(대상 주변 범위), `self_area`(자기 주변 범위), `heal`(회복) |
-| `power` | 데미지 배율 |
-| `range` | 사거리. 대상이 더 멀면 다가간 뒤 사용 (`melee` `projectile` `target_area`) |
-| `radius` | 범위 반지름 (`target_area` `self_area`) |
-| `knockback` | 맞은 몬스터를 밀어내는 거리(px) |
-| `count`, `shape` | 투사체 개수, 모양(`arrow` `gem` `orb`) (`projectile`) |
-| `rain` | `true`면 범위에 화살이 쏟아지는 연출 (`target_area`) |
-| `heal` | 최대 HP 대비 회복 비율 (`heal`) |
-| `mp`, `cooldown` | 소모 MP, 재사용 대기 시간(초) |
-| `color` | 이펙트·스킬 칸 테두리 색 (`#rrggbb`) |
+| `frames` | 스프라이트시트의 애니메이션 이름. 여러 개면 맞을 때마다 무작위로 하나 (`hit`) |
+| `fps` | 초당 장 수 |
+| `anchor` | 그림에서 기준점 위치 (폭발은 바닥에 닿는 점) |
+| `damageFrame` | 이 프레임에 범위 데미지 (`explosion`, `rain`) |
+| `spin` | 투사체가 날아가며 돎 (보석) |
 
-대상을 고르지 않고 스킬을 쓰면 사거리 안팎의 가장 가까운 몬스터를 자동으로 고릅니다.
+| 이펙트 | 그림 |
+|---|---|
+| `hit` | 타격 불꽃 2종 (6장) |
+| `dagger`, `arrow`, `gem` | 투사체 (오른쪽을 향한 한 장, 날아가는 방향으로 돌려 그림) |
+| `crystal_explosion` | 수정이 떨어져 터짐 (10장, 3번째에 데미지) |
+| `shock` | 땅을 따라 퍼지는 충격파 (8장) |
+| `whirl` | 회전 칼바람 (8장) |
+| `rain_hit` | 화살 한 발이 꽂힘 (6장) |
+| `heal`, `levelup` | 회복, 레벨 업 |
+
+**데미지 숫자**: `effects.digits`의 `white`(몬스터가 받은 데미지), `red`(주인공이 받은 데미지), `green`(회복)은 숫자 그림 이름 앞부분입니다(`digit_w0`~`digit_w9` 등). `width`는 한 글자 간격(px).
+숫자는 엔진 원작 코드 `game/RS_HitEffect.js`처럼 크게(280%) 튀어나왔다가 줄어들고, 82프레임 동안 위로 떠오르다 사라집니다(`jewel/HitEffect.js`).
 
 ## 7. 탭 아이콘
 

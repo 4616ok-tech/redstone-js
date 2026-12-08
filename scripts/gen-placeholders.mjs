@@ -4,7 +4,7 @@
  *
  * 실행:  node scripts/gen-placeholders.mjs
  *
- * public/resources/ 아래의 타일셋·맵·오브젝트·직업별 주인공·몬스터 이미지와 public/favicon.png 를
+ * public/resources/ 아래의 타일셋·맵·오브젝트·직업별 주인공·몬스터·이펙트 이미지와 public/favicon.png 를
  * 코드로 그려서 덮어씁니다. 외부 라이브러리 없이 Node.js 기본 모듈만 사용합니다.
  * 직접 만든 리소스로 교체한 파일이 있다면, 이 스크립트를 다시 실행하면 덮어써지니 주의하세요.
  * 자세한 교체 방법은 docs/RESOURCES.md 를 참고하세요.
@@ -303,7 +303,7 @@ const drawGem = (palette) => {
 
 // ---------------------------------------------------------------- 주인공 (직업별)
 // 직업마다 옷 색, 머리 장식, 등에 멘 물건이 다릅니다.
-// 8방향 x (서기 1프레임 + 달리기 4프레임)
+// 8방향 x (서기 1프레임 + 달리기 4프레임 + 공격 4프레임)
 const HERO_W = 48;
 const HERO_H = 64;
 export const HERO_DIRECTIONS = ["down", "down-left", "left", "up-left", "up", "up-right", "right", "down-right"];
@@ -318,19 +318,19 @@ const RUN_BOB = [0, 1, 0, 1];
 export const OUTFITS = {
     adventurer: {
         tunic: "#2f6db5", sleeve: "#24548c", pants: "#3d2b1f", boot: "#5a3a22", belt: "#6b4423",
-        hair: "#5b3a29", head: "wizardHat", back: "pack",
+        hair: "#5b3a29", head: "wizardHat", back: "pack", weapon: "dagger",
     },
     warrior: {
         tunic: "#a83232", sleeve: "#7e2424", pants: "#3a3a44", boot: "#4a4a52", belt: "#4a3a2a",
-        hair: "#3b2a20", head: "helmet", back: "shield",
+        hair: "#3b2a20", head: "helmet", back: "shield", weapon: "sword",
     },
     archer: {
         tunic: "#5d7f3a", sleeve: "#4a6a2c", pants: "#4a3a28", boot: "#6b4a2a", belt: "#6b4423",
-        hair: "#3f6e3a", head: "hood", back: "quiver",
+        hair: "#3f6e3a", head: "hood", back: "quiver", weapon: "bow",
     },
     crafter: {
         tunic: "#d9d4c7", sleeve: "#bdb6a6", pants: "#4a3f35", boot: "#3e342b", belt: null,
-        hair: "#2e2a24", head: "bandana", back: "pickaxe", apron: "#7a5230",
+        hair: "#2e2a24", head: "bandana", back: "pickaxe", apron: "#7a5230", weapon: "gem",
     },
 };
 
@@ -363,7 +363,66 @@ const drawBackItem = (c, kind, x, y, OUT, narrow) => {
     }
 };
 
-const drawHero = (outfit, dir, swing, bob) => {
+/** 두께 w 인 선 */
+const line = (c, x0, y0, x1, y1, w, color) => {
+    const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 2) + 1;
+    for (let i = 0; i <= n; i++) {
+        const t = i / n;
+        c.rect(x0 + (x1 - x0) * t - w / 2, y0 + (y1 - y0) * t - w / 2, w, w, color);
+    }
+};
+
+// 공격 동작 4장: 뒤로 젖힘 → 내지름(발사 프레임) → 뻗은 채 → 돌아옴
+const ATTACK_POSES = [
+    { reach: -4, lift: 4, bob: 1, holds: true, draw: 1 },
+    { reach: 13, lift: 0, bob: 0, holds: true, draw: 0 },
+    { reach: 11, lift: -1, bob: 0, holds: false, draw: 0 },
+    { reach: 5, lift: 1, bob: 1, holds: false, draw: 0 },
+];
+export const ATTACK_TRIGGER_FRAME = 1;
+
+/** 공격하는 팔과 무기 (fx, fy: 바라보는 방향) */
+const drawAttackArm = (c, outfit, fx, fy, pose, bob, OUT, SLEEVE, SKIN) => {
+    const dl = Math.hypot(fx, fy * 0.6) || 1;
+    const dx = fx / dl, dy = (fy * 0.6) / dl;      // 화면에서의 공격 방향
+    const px = -dy, py = dx;                        // 수직 방향
+    const sx = 24 + fx * 5, sy = 36 - bob;
+    const hx = sx + dx * pose.reach, hy = sy + dy * pose.reach - pose.lift + 2;
+    line(c, sx, sy, hx, hy, 6, OUT);
+    line(c, sx, sy, hx, hy, 4, SLEEVE);
+    const weapon = outfit.weapon;
+    if (weapon === "sword") {
+        const tx = hx + dx * 16, ty = hy + dy * 16 - 2;
+        line(c, hx, hy - 1, tx, ty, 4, OUT);
+        line(c, hx, hy - 1, tx, ty, 2, STEEL);
+        line(c, hx + px * 4, hy + py * 4, hx - px * 4, hy - py * 4, 2, GOLD);
+    } else if (weapon === "dagger" && pose.holds) {
+        const tx = hx + dx * 9, ty = hy + dy * 9 - 1;
+        line(c, hx, hy, tx, ty, 3.5, OUT);
+        line(c, hx, hy, tx, ty, 1.6, STEEL);
+    } else if (weapon === "bow") {
+        const bx = hx + dx * 2, by = hy + dy * 2;
+        const pts = [];
+        for (let i = -4; i <= 4; i++) {
+            const t = i / 4;
+            pts.push([bx + px * t * 11 + dx * (1 - t * t) * 4, by + py * t * 11 + dy * (1 - t * t) * 4]);
+        }
+        for (let i = 0; i < pts.length - 1; i++) line(c, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], 3.5, OUT);
+        for (let i = 0; i < pts.length - 1; i++) line(c, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], 1.8, WOOD);
+        const [ax, ay] = pts[0], [bx2, by2] = pts[pts.length - 1];
+        const pull = pose.draw ? 7 : 0;
+        const mx = bx - dx * pull, my = by - dy * pull;
+        line(c, ax, ay, mx, my, 1, hex("#f1f1f1"));
+        line(c, bx2, by2, mx, my, 1, hex("#f1f1f1"));
+    } else if (weapon === "gem" && pose.holds) {
+        const gx = hx + dx * 3, gy = hy + dy * 3 - 1;
+        c.oPoly([[gx, gy - 4], [gx + 3, gy], [gx, gy + 4], [gx - 3, gy]], hex("#4cc9f0"), OUT);
+        c.blend(gx - 1, gy - 2, hex("#ffffff"));
+    }
+    c.oEllipse(hx, hy, 2.5, 2.5, SKIN, OUT);
+};
+
+const drawHero = (outfit, dir, swing, bob, attack = null) => {
     const c = new Canvas(HERO_W, HERO_H);
     const [fx, fy] = FACING[dir];
     const OUT = hex("#2a1f1a");
@@ -411,18 +470,25 @@ const drawHero = (outfit, dir, swing, bob) => {
         if (!away) c.rect(23 + fx * 7, 42 - bob, 3, 3, GOLD);
     }
 
-    // 팔
+    // 팔 (공격할 때는 무기를 든 팔을 따로 그림)
+    const attackArm = () => attack && drawAttackArm(c, outfit, fx, fy, attack, bob, OUT, SLEEVE, SKIN);
+    if (away) attackArm();
     if (side) {
-        const ax = 24 + fx * 2 + swing * 3 * fx;
-        c.oEllipse(ax, 40 - bob, 3.5, 5, SLEEVE, OUT);
-        c.ellipse(ax, 44 - bob, 2.5, 2.5, SKIN);
+        if (!attack) {
+            const ax = 24 + fx * 2 + swing * 3 * fx;
+            c.oEllipse(ax, 40 - bob, 3.5, 5, SLEEVE, OUT);
+            c.ellipse(ax, 44 - bob, 2.5, 2.5, SKIN);
+        }
     } else {
+        const attackSide = fx >= 0 ? 36 : 12;
         for (const [ax, k] of [[12, 1], [36, -1]]) {
+            if (attack && ax === attackSide) continue;
             const ay = 39 - bob + k * swing * 1.5;
             c.oEllipse(ax, ay, 3.5, 5, SLEEVE, OUT);
             c.ellipse(ax, ay + 4, 2.5, 2.5, SKIN);
         }
     }
+    if (!away) attackArm();
 
     // 등을 보일 때는 등에 멘 물건이 화면 쪽에 보임
     if (away) drawBackItem(c, outfit.back, 24 - fx * 3, 38 - bob, OUT, false);
@@ -494,7 +560,7 @@ const drawHero = (outfit, dir, swing, bob) => {
 
 const makeHeroSheet = (key) => {
     const outfit = OUTFITS[key];
-    const cols = 1 + RUN_SWING.length;
+    const cols = 1 + RUN_SWING.length + ATTACK_POSES.length;
     const sheet = new Canvas(cols * HERO_W, HERO_DIRECTIONS.length * HERO_H);
     const frames = {};
     const animations = {};
@@ -515,6 +581,11 @@ const makeHeroSheet = (key) => {
         animations[`run_${dir}`] = RUN_SWING.map((swing, i) => {
             sheet.blit(drawHero(outfit, dir, swing, RUN_BOB[i]), (i + 1) * HERO_W, row * HERO_H);
             return addFrame(`${key}_${dir}_run${i}`, i + 1, row);
+        });
+        animations[`attack_${dir}`] = ATTACK_POSES.map((pose, i) => {
+            const col = 1 + RUN_SWING.length + i;
+            sheet.blit(drawHero(outfit, dir, 0, pose.bob, pose), col * HERO_W, row * HERO_H);
+            return addFrame(`${key}_${dir}_attack${i}`, col, row);
         });
     });
 
@@ -602,9 +673,30 @@ const MONSTER_SPRITES = {
     },
 };
 
+/** 쓰러지는 동작: 발(그림자) 높이를 기준으로 세로로 눌리면서 어두워짐 */
+const squashFrame = (src, t, baseY, drop = 0) => {
+    const c = new Canvas(src.w, src.h);
+    const ky = 1 - 0.65 * t;
+    const k = 1 - 0.35 * t;
+    for (let y = 0; y < src.h; y++)
+        for (let x = 0; x < src.w; x++) {
+            const sy = Math.floor(baseY - (baseY - (y - drop * t)) / ky);
+            if (sy < 0 || sy >= src.h) continue;
+            const i = (sy * src.w + x) * 4;
+            const a = src.px[i + 3] / 255;
+            if (a <= 0) continue;
+            c.blend(x, y, [src.px[i] * k, src.px[i + 1] * k, src.px[i + 2] * k, a]);
+        }
+    return c;
+};
+const DIE_STEPS = [0.15, 0.4, 0.7, 1];
+MONSTER_SPRITES.jelly.die = DIE_STEPS.map(t => () => squashFrame(drawJelly(0.1, 0), t, 36));
+MONSTER_SPRITES.crab.die = DIE_STEPS.map(t => () => squashFrame(drawCrab(0, 0), t, 36));
+MONSTER_SPRITES.bat.die = DIE_STEPS.map(t => () => squashFrame(drawBat(2), t, 44, 14));
+
 const makeMonsterSheet = (key) => {
     const def = MONSTER_SPRITES[key];
-    const actions = ["idle", "move"];
+    const actions = ["idle", "move", "die"];
     const cols = Math.max(...actions.map(a => def[a].length));
     const sheet = new Canvas(cols * def.w, actions.length * def.h);
     const frames = {};
@@ -819,6 +911,286 @@ const makeFavicon = () => {
     return c;
 };
 
+// ---------------------------------------------------------------- 이펙트
+// 여러 크기의 애니메이션을 한 장에 줄 단위로 모읍니다. (effects/effects.png + .json)
+const packSheet = (groups) => {
+    const width = Math.max(...groups.map(g => g.w * g.frames.length));
+    const height = groups.reduce((sum, g) => sum + g.h, 0);
+    const sheet = new Canvas(width, height);
+    const frames = {};
+    const animations = {};
+    let y = 0;
+    for (const g of groups) {
+        animations[g.name] = g.frames.map((draw, i) => {
+            sheet.blit(draw(), i * g.w, y);
+            const name = g.frames.length === 1 ? g.name : `${g.name}${i}`;
+            frames[name] = {
+                frame: { x: i * g.w, y, w: g.w, h: g.h },
+                rotated: false,
+                trimmed: false,
+                spriteSourceSize: { x: 0, y: 0, w: g.w, h: g.h },
+                sourceSize: { w: g.w, h: g.h },
+            };
+            return name;
+        });
+        y += g.h;
+    }
+    return { sheet, frames, animations };
+};
+
+const FX_WHITE = hex("#ffffff");
+const FX_OUT = hex("#1e1a26");
+
+/** 타격: 별 모양 불꽃 (a) / 엇갈린 베기 불꽃 (b) */
+const drawHitStar = (t) => {
+    const c = new Canvas(48, 48);
+    const k = t / 5;
+    const rays = 8;
+    for (let i = 0; i < rays; i++) {
+        const a = i / rays * Math.PI * 2 + 0.2;
+        const r0 = 3 + k * 8, r1 = 8 + k * 14 + (i % 2) * 4;
+        line(c, 24 + Math.cos(a) * r0, 24 + Math.sin(a) * r0, 24 + Math.cos(a) * r1, 24 + Math.sin(a) * r1, Math.max(1, 3 - k * 2), hex("#ffd166", 1 - k * 0.7));
+    }
+    if (t < 3) c.ellipse(24, 24, 7 - t * 2, 7 - t * 2, hex("#ffffff", 0.95));
+    if (t < 4) c.ellipse(24, 24, 10 - t, 10 - t, hex("#ffe8a3", 0.35));
+    return c;
+};
+const drawHitCross = (t) => {
+    const c = new Canvas(48, 48);
+    const k = t / 5;
+    const len = 6 + k * 16;
+    const alpha = 1 - k * 0.8;
+    for (const a of [0.7, -0.7 + Math.PI]) {
+        const dx = Math.cos(a), dy = Math.sin(a);
+        line(c, 24 - dx * len, 24 - dy * len, 24 + dx * len, 24 + dy * len, Math.max(1, 3.5 - k * 2.5), hex("#fff3c4", alpha));
+    }
+    const rnd = makeRng(31 + t);
+    for (let i = 0; i < 6; i++) {
+        const a = rnd() * Math.PI * 2, r = 6 + k * 18 * (0.6 + rnd() * 0.4);
+        c.rect(24 + Math.cos(a) * r - 1, 24 + Math.sin(a) * r - 1, 2, 2, hex("#ffb703", alpha));
+    }
+    return c;
+};
+
+/** 투사체 (오른쪽을 향한 그림, 게임에서 방향에 맞게 돌림) */
+const drawMissileDagger = () => {
+    const c = new Canvas(24, 10);
+    line(c, 2, 5, 9, 5, 3.5, FX_OUT);
+    line(c, 2, 5, 9, 5, 2, WOOD);
+    c.oPoly([[9, 3], [21, 5], [9, 7]], STEEL, FX_OUT);
+    c.rect(10, 4, 8, 1, hex("#e9ecef"));
+    return c;
+};
+const drawMissileArrow = () => {
+    const c = new Canvas(32, 10);
+    line(c, 3, 5, 25, 5, 2.5, FX_OUT);
+    line(c, 3, 5, 25, 5, 1.2, hex("#c9a46a"));
+    c.oPoly([[24, 2], [30, 5], [24, 8]], STEEL, FX_OUT);
+    c.poly([[1, 2], [7, 4], [7, 6], [1, 8], [4, 5]], hex("#e63946"));
+    return c;
+};
+const drawMissileGem = () => {
+    const c = new Canvas(18, 18);
+    c.oPoly([[9, 2], [15, 9], [9, 16], [3, 9]], hex("#4cc9f0"), FX_OUT);
+    c.poly([[9, 3], [12, 8], [6, 8]], hex("#bdeeff"));
+    c.blend(8, 5, FX_WHITE);
+    return c;
+};
+
+/** 수정 낙하 폭발: 0~2 떨어짐, 3 충돌(데미지), 4~9 퍼짐 */
+const drawCrystalExplosion = (t) => {
+    const W = 192, H = 192, cx = 96, cy = 154;
+    const c = new Canvas(W, H);
+    const VIOLET = hex("#c77dff"), LIGHT = hex("#e9d5ff");
+    if (t <= 2) {
+        const y = 20 + t * 45;
+        for (let i = 0; i < 5; i++) c.ellipse(cx, y - 18 - i * 10, 6 - i, 6 - i, hex("#e9d5ff", 0.5 - i * 0.08));
+        c.oPoly([[cx, y - 22], [cx + 11, y - 4], [cx, y + 14], [cx - 11, y - 4]], VIOLET, FX_OUT);
+        c.poly([[cx, y - 18], [cx + 5, y - 5], [cx - 5, y - 5]], LIGHT);
+        c.ellipse(cx, cy, 10 + t * 6, 4 + t * 2, [0, 0, 0, 0.25]);
+        return c;
+    }
+    const k = (t - 3) / 6;
+    const alpha = 1 - k;
+    c.ellipse(cx, cy, 20 + k * 70, (20 + k * 70) * 0.45, hex("#c77dff", 0.35 * alpha));
+    for (let w = 0; w < 4; w++) {
+        const r = 18 + k * 72;
+        for (let a = 0; a < 360; a += 3) {
+            const rad = a * Math.PI / 180;
+            c.blend(cx + Math.cos(rad) * (r - w), cy + Math.sin(rad) * (r - w) * 0.45, hex("#e9d5ff", alpha * (1 - w * 0.2)));
+        }
+    }
+    if (t <= 4) c.ellipse(cx, cy - 20, 34 - (t - 3) * 10, 30 - (t - 3) * 10, hex("#ffffff", 0.85));
+    const rnd = makeRng(77);
+    for (let i = 0; i < 12; i++) {
+        const a = rnd() * Math.PI * 2, sp = 0.6 + rnd() * 0.6;
+        const x = cx + Math.cos(a) * k * 80 * sp;
+        const y = cy - 10 + Math.sin(a) * k * 36 * sp - Math.sin(k * Math.PI) * 50 * sp;
+        c.oPoly([[x, y - 5], [x + 3, y], [x, y + 5], [x - 3, y]], hex(i % 2 ? "#c77dff" : "#4cc9f0", alpha), hex("#1e1a26", alpha));
+    }
+    return c;
+};
+
+/** 충격파: 땅을 따라 퍼지는 고리와 흙먼지 (1 프레임에 데미지) */
+const drawShock = (t) => {
+    const W = 192, H = 112, cx = 96, cy = 72;
+    const c = new Canvas(W, H);
+    const k = t / 7;
+    const alpha = 1 - k * 0.9;
+    for (let w = 0; w < 6; w++) {
+        const r = 14 + k * 76 - w;
+        for (let a = 0; a < 360; a += 2) {
+            const rad = a * Math.PI / 180;
+            c.blend(cx + Math.cos(rad) * r, cy + Math.sin(rad) * r * 0.45, hex("#90e0ef", alpha * (1 - w * 0.15)));
+        }
+    }
+    const rnd = makeRng(55);
+    for (let i = 0; i < 18; i++) {
+        const a = rnd() * Math.PI * 2, r = (14 + k * 76) * (0.8 + rnd() * 0.3);
+        const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r * 0.45 - k * 18 * rnd();
+        c.ellipse(x, y, 3 + k * 3, 2 + k * 2, hex("#c2b280", alpha * 0.8));
+    }
+    if (t < 2) c.ellipse(cx, cy, 22, 10, hex("#ffffff", 0.7));
+    return c;
+};
+
+/** 회전 베기: 주인공 둘레를 도는 칼바람 */
+const drawWhirl = (t) => {
+    const W = 224, H = 128, cx = 112, cy = 80;
+    const c = new Canvas(W, H);
+    const k = t / 7;
+    const alpha = t < 6 ? 1 : 1 - (t - 5) / 3;
+    const start = t * 70;
+    for (let w = 0; w < 7; w++) {
+        const r = 70 + w * 3 + k * 20;
+        for (let a = 0; a < 230; a += 2) {
+            const rad = (start + a) * Math.PI / 180;
+            const fade = a / 230;
+            c.blend(cx + Math.cos(rad) * r, cy + Math.sin(rad) * r * 0.45 - 16, hex(w < 2 ? "#ffffff" : "#f4a261", alpha * fade * (1 - w * 0.1)));
+        }
+    }
+    return c;
+};
+
+/** 화살 소나기 한 발: 0~2 떨어짐, 3 꽂힘(데미지), 4~5 흙먼지 */
+const drawRainHit = (t) => {
+    const W = 40, H = 112, cx = 20, cy = 100;
+    const c = new Canvas(W, H);
+    if (t <= 2) {
+        const y = 12 + t * 34;
+        line(c, cx, y - 24, cx, y, 2.5, FX_OUT);
+        line(c, cx, y - 24, cx, y, 1.2, hex("#c9a46a"));
+        c.oPoly([[cx - 3, y - 1], [cx, y + 6], [cx + 3, y - 1]], STEEL, FX_OUT);
+        for (let i = 1; i <= 3; i++) c.rect(cx - 0.5, y - 24 - i * 7, 1, 4, hex("#ffffff", 0.5 - i * 0.12));
+        return c;
+    }
+    const k = (t - 3) / 3;
+    line(c, cx, cy - 22, cx, cy - 2, 2.5, FX_OUT);
+    line(c, cx, cy - 22, cx, cy - 2, 1.2, hex("#c9a46a"));
+    c.ellipse(cx, cy, 6 + k * 12, 3 + k * 4, hex("#c2b280", 0.7 * (1 - k)));
+    if (t === 3) c.ellipse(cx, cy - 2, 7, 4, hex("#ffffff", 0.8));
+    return c;
+};
+
+/** 회복: 초록 빛 고리와 + 모양이 떠오름 */
+const drawHealFx = (t) => {
+    const W = 72, H = 104, cx = 36, cy = 92;
+    const c = new Canvas(W, H);
+    const k = t / 7;
+    const alpha = t < 5 ? 1 : 1 - (t - 4) / 4;
+    c.ellipse(cx, cy, 26, 10, hex("#80ed99", 0.25 * alpha));
+    for (let a = 0; a < 360; a += 3) {
+        const rad = a * Math.PI / 180;
+        c.blend(cx + Math.cos(rad) * 26, cy + Math.sin(rad) * 10, hex("#b7f7c4", alpha));
+    }
+    const rnd = makeRng(91);
+    for (let i = 0; i < 7; i++) {
+        const x = cx - 22 + rnd() * 44, y0 = cy - 6 - rnd() * 20, y = y0 - k * (40 + rnd() * 30);
+        c.rect(x - 1, y - 4, 2.5, 8, hex("#80ed99", alpha));
+        c.rect(x - 4, y - 1, 8, 2.5, hex("#80ed99", alpha));
+    }
+    return c;
+};
+
+/** 레벨 업: 금빛 고리가 겹겹이 떠오름 */
+const drawLevelUp = (t) => {
+    const W = 112, H = 160, cx = 56, cy = 146;
+    const c = new Canvas(W, H);
+    const k = t / 11;
+    const alpha = t < 8 ? 1 : 1 - (t - 7) / 5;
+    for (let n = 0; n < 3; n++) {
+        const y = cy - (k * 110 + n * 22) % 120;
+        const r = 30 - n * 4;
+        for (let a = 0; a < 360; a += 3) {
+            const rad = a * Math.PI / 180;
+            c.blend(cx + Math.cos(rad) * r, y + Math.sin(rad) * r * 0.35, hex("#ffd166", alpha * (1 - n * 0.2)));
+        }
+    }
+    const rnd = makeRng(13);
+    for (let i = 0; i < 14; i++) {
+        const x = cx - 34 + rnd() * 68, y = cy - 10 - ((rnd() * 120 + k * 120) % 140);
+        c.rect(x, y, 2, 2, hex("#fff3c4", alpha));
+    }
+    return c;
+};
+
+/** 데미지 숫자: 5x7 점 글꼴을 2배로 (하양: 몬스터가 받은 데미지, 빨강: 주인공이 받은 데미지, 초록: 회복) */
+const DIGIT_FONT = [
+    ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
+    ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
+    ["01110", "10001", "00001", "00010", "00100", "01000", "11111"],
+    ["11110", "00001", "00001", "01110", "00001", "00001", "11110"],
+    ["00010", "00110", "01010", "10010", "11111", "00010", "00010"],
+    ["11111", "10000", "11110", "00001", "00001", "10001", "01110"],
+    ["00110", "01000", "10000", "11110", "10001", "10001", "01110"],
+    ["11111", "00001", "00010", "00100", "01000", "01000", "01000"],
+    ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
+    ["01110", "10001", "10001", "01111", "00001", "00010", "01100"],
+];
+const DIGIT_COLORS = { w: ["#ffffff", "#d0d4dc"], r: ["#ff8a8a", "#e63946"], g: ["#b7f7c4", "#3fbf5f"] };
+const drawDigit = (n, [top, bottom]) => {
+    const c = new Canvas(12, 16);
+    const on = (x, y) => DIGIT_FONT[n][y]?.[x] === "1";
+    for (let y = 0; y < 7; y++)
+        for (let x = 0; x < 5; x++) {
+            if (!on(x, y)) continue;
+            c.rect(x * 2, y * 2, 4, 4, FX_OUT);
+        }
+    for (let y = 0; y < 7; y++)
+        for (let x = 0; x < 5; x++) {
+            if (!on(x, y)) continue;
+            c.rect(x * 2 + 1, y * 2 + 1, 2, 2, hex(y < 3 ? top : bottom));
+        }
+    return c;
+};
+
+const makeEffectSheet = () => {
+    const range = (n, f) => Array.from({ length: n }, (_, i) => () => f(i));
+    const groups = [
+        { name: "hit_a", w: 48, h: 48, frames: range(6, drawHitStar) },
+        { name: "hit_b", w: 48, h: 48, frames: range(6, drawHitCross) },
+        { name: "missile_dagger", w: 24, h: 10, frames: [drawMissileDagger] },
+        { name: "missile_arrow", w: 32, h: 10, frames: [drawMissileArrow] },
+        { name: "missile_gem", w: 18, h: 18, frames: [drawMissileGem] },
+        { name: "crystal_explosion", w: 192, h: 192, frames: range(10, drawCrystalExplosion) },
+        { name: "shock", w: 192, h: 112, frames: range(8, drawShock) },
+        { name: "whirl", w: 224, h: 128, frames: range(8, drawWhirl) },
+        { name: "rain_hit", w: 40, h: 112, frames: range(6, drawRainHit) },
+        { name: "heal", w: 72, h: 104, frames: range(8, drawHealFx) },
+        { name: "levelup", w: 112, h: 160, frames: range(12, drawLevelUp) },
+    ];
+    for (const [key, colors] of Object.entries(DIGIT_COLORS)) {
+        groups.push({ name: `digit_${key}`, w: 12, h: 16, frames: range(10, n => drawDigit(n, colors)) });
+    }
+    const { sheet, frames, animations } = packSheet(groups);
+    const json = {
+        frames,
+        animations,
+        meta: { image: "effects.png", format: "RGBA8888", size: { w: sheet.w, h: sheet.h }, scale: "1" },
+    };
+    return { sheet, json };
+};
+
 // ---------------------------------------------------------------- 실행
 const main = () => {
     console.log("보석 이야기 임시 리소스를 생성합니다.");
@@ -843,6 +1215,10 @@ const main = () => {
         write(`monsters/${key}.png`, monster.sheet.png());
         write(`monsters/${key}.json`, JSON.stringify(monster.json, null, 2) + "\n");
     }
+
+    const fx = makeEffectSheet();
+    write("effects/effects.png", fx.sheet.png());
+    write("effects/effects.json", JSON.stringify(fx.json, null, 2) + "\n");
 
     write("maps/meadow.tmj", JSON.stringify(makeMap()) + "\n");
 

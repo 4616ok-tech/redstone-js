@@ -38,8 +38,10 @@
 | 길드 아이콘 | `custom/rs_guild_icon.png` | `game/Player.js` | — | 사용 안 함 |
 | 몬스터 | `monsters/*.sad`, `job2.dat` | `game/models/MonsterSource.js`, `game/actor/*` | `monsters/<몬스터>.png` + `.json`, `manifest.json`의 `monsters`, 맵의 점 오브젝트로 출현 위치 지정 (`jewel/Monster.js`, `jewel/Monsters.js`) | ✅ 교체 (새 몬스터 3종: 초록 젤리·돌껍질 게·보석 박쥐) |
 | NPC | `NPC/*.sad` | `game/actor/*` | — | ⬜ 아직 없음 |
-| 스킬 | `skill2_decrypted.dat` | `game/models/Skill2.js`, `game/skill/*` | `manifest.json`의 `skills` + 직업의 `skills` 목록 (`jewel/Combat.js`) | ✅ 교체 (새 스킬 9종) |
-| 이펙트 | `effect_data.dat`, `Effects/*.sad` | `game/EffectDataManager.js`, `game/ImageData.js` | 그림 파일 없이 코드로 그림 (`jewel/Effects.js`: 베기, 범위, 화살 비, 회복, 투사체, 떠오르는 숫자) | ✅ 교체 (임시) |
+| 스킬 | `skill2_decrypted.dat` | `game/models/Skill2.js`, `game/skill/*` | `manifest.json`의 `skills` + 직업의 `basicAttack`·`skills` (`jewel/skill/`, `jewel/Combat.js`) | ✅ 교체 (새 스킬 9종, 실행 방식은 원작 코드를 옮김) |
+| 이펙트 | `effect_data.dat`, `Effects/*.sad` | `game/EffectDataManager.js`, `game/ImageData.js` | `effects/effects.png` + `.json`, `manifest.json`의 `effects` (`jewel/Effects.js`) | ✅ 교체 (임시 그림) |
+| 데미지 숫자 | `Interface/hitText.sd` | `game/RS_HitEffect.js`, `game/HitEffectManager.js` | `effects.png`의 숫자 그림 (`jewel/HitEffect.js`) | ✅ 교체 |
+| 주인공 공격 동작 | `Heros/*.sad`의 공격 동작 | `game/actor/Actor.js` (`isTriggerFrame`) | `characters/<직업>.png`의 `attack_<방향>` | ✅ 교체 |
 | 포털 | `Interface/gateAnm.sad` | `game/GameMap.js` `renderPortals()` | — | ⬜ 미전환 (6단계) |
 | 미니맵 | `Scenario/Minimap/<맵>.tga` | `game/Minimap.js` | — | ⬜ 미전환 (6단계) |
 | 게임 UI | `Interface/interface.sd`, `shopIcon.sad`, `name_bar.sd`, `hitText.sd`, `etc_anm.sad`, `Misc/iconSkill.smi`, `Interface/game_v240203.zip` | `game/interface/CommonUI.js`, `GameBottomInterface.js` | React 화면 표시(`DisplayLog`, `HelpOverlay`, `JobPanel`, `Hud`: HP·MP·경험치, 스킬 칸, 공격 대상) | 🔶 일부 (스킬 아이콘 그림 없음) |
@@ -69,7 +71,9 @@
 | `game/MainCanvas.js` | `jewel/Game.js` | PIXI 렌더러 + 티커 + 카메라 중심 이동 구조를 그대로 따름 |
 | `game/GameMap.js` | `jewel/FieldMap.js` | 10×10칸 묶음 + `cacheAsBitmap` + 화면 밖 묶음 생략, 세로 위치로 앞뒤 정렬 |
 | `game/Player.js` | `jewel/Hero.js` | 8방향 이름 규칙, 방향키/마우스 이동, 가로·세로 따로 충돌 검사 |
-| `game/actor/*`, `game/skill/*`, `game/HitEffectManager.js` | `jewel/Monster.js`, `jewel/Combat.js`, `jewel/Effects.js` | 구조만 참고해서 새로 작성 (몬스터 AI, 대상에게 다가간 뒤 공격, 떠오르는 데미지 숫자) |
+| `game/skill/ActiveSkill.js`, `game/skill/SkillManager.js` | `jewel/skill/ActiveSkill.js`, `jewel/skill/SkillManager.js` | 동작을 그대로 옮김: 연속 공격(BIT_GLIDER, 20px 간격 부채꼴 투사체), 투사체(SPECIAL_MISSILE), 시간차 폭발(EXPLOSION_DEPEND_ON_IMAGE), 연속 낙하(WATER_FALL). 원작 스킬 데이터 대신 `manifest.json`의 수치를 읽음 |
+| `game/RS_HitEffect.js`, `game/HitEffectManager.js` | `jewel/HitEffect.js` | 동작을 그대로 옮김: 타격 그림 + 숫자(HitTextZoom 확대 표, 82프레임 상승, 32프레임 흐려짐) |
+| `game/actor/Actor.js`, `game/Player.js` | `jewel/Hero.js`, `jewel/Combat.js`, `jewel/Monster.js` | 공격 동작의 발사 프레임(`isTriggerFrame`)에 스킬 실행, 맞은 자리를 몸통 안에서 무작위로(HEOP_HIT_ZONE), 쓰러짐 동작 후 시체가 남음. 몬스터 AI는 새로 작성 |
 
 ## 아직 남아 있는 원래 코드 (레거시)
 
@@ -92,3 +96,4 @@
 | `289d123` | 단일 HTML 파일 빌드 |
 | `77de760` | 이동은 방향키·마우스로만 (Q W E R A S D F는 스킬 단축키) |
 | `b1da084` | 직업 4종과 직업 변경 |
+| `795a987` | 몬스터 3종과 전투 (처음 버전) |

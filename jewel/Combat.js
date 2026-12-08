@@ -1,3 +1,4 @@
+import { addHitEffect } from "./HitEffect";
 import ResourceManager from "./ResourceManager";
 
 /** 스킬 단축키 (e.code 기준이라 한글 입력 상태에서도 동작) */
@@ -6,24 +7,24 @@ export const SKILL_KEY_LABELS = ["Q", "W", "E", "R", "A", "S", "D", "F"];
 
 /** 대상 없이 스킬을 쓰면, 스킬 사거리 + 이 거리 안의 가장 가까운 몬스터를 자동으로 고름 */
 const AUTO_TARGET_EXTRA = 160;
-/** 스킬을 쓴 뒤 기본 공격까지 최소 간격(초) */
-const SKILL_AFTER_DELAY = 0.35;
-const DEFAULT_BASIC = { type: "melee", range: 60, cooldown: 0.8 };
+const DEFAULT_BASIC = { type: "melee", hits: 1, power: 1, range: 60, cooldown: 0.8, hitEffect: "hit" };
 
 const variance = () => 0.85 + Math.random() * 0.3;
-const jitter = (n) => (Math.random() - 0.5) * n;
 
 /**
  * @typedef {{
- *   name?: string, type: "melee" | "projectile" | "target_area" | "self_area" | "heal",
- *   power?: number, range?: number, radius?: number, knockback?: number, count?: number,
- *   shape?: string, rain?: boolean, heal?: number, mp?: number, cooldown?: number, color?: string,
- * }} SkillDef manifest.json 의 skills 항목
+ *   name?: string, type: "continuous" | "explosion" | "rain" | "melee" | "self_area" | "heal",
+ *   power?: number, range?: number, radius?: number, knockback?: number, shots?: number, hits?: number,
+ *   missile?: string, speed?: number, effect?: string, hitEffect?: string, castingTime?: number, shake?: number,
+ *   strikes?: number, strikeRadius?: number, duration?: number, period?: number, heal?: number,
+ *   mp?: number, cooldown?: number, color?: string,
+ * }} SkillDef manifest.json 의 skills 항목 (직업의 basicAttack 도 같은 형식)
  */
 
 /**
- * 주인공과 몬스터의 싸움: 기본 공격, 스킬, 데미지, 경험치.
- * 주인공의 intent(할 일)가 있으면 대상에게 다가가서 실행합니다.
+ * 주인공과 몬스터의 싸움.
+ * 몬스터를 누르면 다가가서 공격 동작을 하고, 발사 프레임에 스킬이 실행됩니다(jewel/skill/).
+ * 엔진 원작 코드 game/Player.js 의 useSkillToTarget → actor.attackToActorByContinuousAttack 흐름을 따릅니다.
  */
 export default class Combat {
     /** @param {import("./Game").default} game */
@@ -43,11 +44,16 @@ export default class Combat {
         return this.game.effects;
     }
 
+    get skillManager() {
+        return this.game.skillManager;
+    }
+
     /** @returns {Record<string, SkillDef>} */
     get skills() {
         return ResourceManager.manifest?.skills || {};
     }
 
+    /** @returns {SkillDef} */
     get basicDef() {
         return this.hero.job.def.basicAttack || DEFAULT_BASIC;
     }
@@ -105,7 +111,8 @@ export default class Combat {
             return false;
         }
         if (skill.type === "heal" || skill.type === "self_area") {
-            this.executeSkill(key, skill, null);
+            if (hero.attacking) hero.cancelAttack();
+            this.castSkill(key, skill, null);
             return true;
         }
 
@@ -146,43 +153,31 @@ export default class Combat {
                 return false;
             }
         }
-        const range = skill ? skill.range ?? 60 : this.basicDef.range ?? 60;
+        const range = (skill || this.basicDef).range ?? 60;
         const d = Math.hypot(target.x - hero.x, target.y - hero.y);
         if (d > range) {
-            if (dt > 0) hero.moveToward(target.x, target.y, dt, this.game.map);
-            return true;
+            if (dt > 0 && !hero.attacking) hero.moveToward(target.x, target.y, dt, this.game.map);
+            return !hero.attacking;
         }
 
+        // 공격 동작이 끝나야 다음 공격
+        if (hero.attacking) return false;
         hero.face(target.x, target.y);
+
         if (skill) {
             if ((hero.cooldowns[intent.key] || 0) <= 0 && hero.mp >= (skill.mp || 0)) {
-                this.executeSkill(intent.key, skill, target);
+                this.castSkill(intent.key, skill, target);
             }
-            hero.intent = target.alive ? { kind: "basic" } : null;
+            hero.intent = { kind: "basic" };
             return false;
         }
         if (hero.basicTimer <= 0) {
-            hero.basicTimer = this.basicDef.cooldown ?? 0.8;
-            this.basicAttack(target);
+            const basic = this.basicDef;
+            hero.basicTimer = basic.cooldown ?? 0.8;
+            hero.startAttack(target.x, target.y);
+            this.skillManager.cast(basic, hero, target);
         }
         return false;
-    }
-
-    basicAttack(target) {
-        const hero = this.hero;
-        const def = this.basicDef;
-        if (def.type === "projectile") {
-            this.effects.projectile({ x: hero.x, y: hero.bodyY }, target, {
-                shape: def.shape || "arrow",
-                color: def.color,
-                speed: 650,
-                onHit: () => this.damageMonster(target, 1),
-            });
-            return;
-        }
-        hero.lunge(target.x, target.y);
-        this.effects.slash(target.x, target.bodyY, Math.atan2(target.y - hero.y, target.x - hero.x), def.color || 0xffffff);
-        this.damageMonster(target, 1);
     }
 
     /**
@@ -190,86 +185,54 @@ export default class Combat {
      * @param {SkillDef} skill
      * @param {import("./Monster").default | null} target
      */
-    executeSkill(key, skill, target) {
+    castSkill(key, skill, target) {
         const hero = this.hero;
-        const { effects, monsters } = this;
-        const color = skill.color;
-        const power = skill.power ?? 1;
-
         hero.mp -= skill.mp || 0;
         hero.cooldowns[key] = skill.cooldown || 0;
-        hero.basicTimer = Math.max(hero.basicTimer, SKILL_AFTER_DELAY);
-        effects.text(hero.x, hero.y - 66, skill.name || key, color, { size: 13, life: 0.8, rise: 16 });
+        hero.basicTimer = Math.max(hero.basicTimer, 0.3);
+        this.effects.text(hero.x, hero.y - 66, skill.name || key, skill.color, { size: 13, life: 0.8, rise: 16 });
+        const face = target || { x: hero.x, y: hero.y + 1 };
+        hero.startAttack(face.x, face.y);
+        this.skillManager.cast(skill, hero, target);
+    }
 
-        switch (skill.type) {
-            case "melee": {
-                hero.lunge(target.x, target.y);
-                effects.slash(target.x, target.bodyY, Math.atan2(target.y - hero.y, target.x - hero.x), color, 34);
-                effects.burst(target.x, target.y, 28, color, 0.25);
-                this.damageMonster(target, power, { knockback: skill.knockback });
-                break;
-            }
-            case "projectile": {
-                const targets = [target];
-                while (targets.length < (skill.count ?? 1)) {
-                    targets.push(monsters.nearest(target.x, target.y, skill.range ?? 300, targets) || target);
-                }
-                targets.forEach((t, i) => effects.after(i * 0.12, () => {
-                    if (!hero.alive) return;
-                    effects.projectile({ x: hero.x, y: hero.bodyY }, t, {
-                        shape: skill.shape,
-                        color,
-                        speed: 700,
-                        onHit: () => this.damageMonster(t, power, { knockback: skill.knockback }),
-                    });
-                }));
-                break;
-            }
-            case "target_area": {
-                const { x, y } = target;
-                const radius = skill.radius ?? 80;
-                const delay = skill.rain ? 0.25 : 0.05;
-                hero.lunge(x, y);
-                if (skill.rain) effects.rain(x, y, radius, color, 16);
-                effects.after(delay, () => {
-                    effects.burst(x, y, radius, color, 0.45);
-                    monsters.inRadius(x, y, radius).forEach(m => this.damageMonster(m, power, { knockback: skill.knockback, from: { x, y } }));
-                });
-                break;
-            }
-            case "self_area": {
-                const radius = skill.radius ?? 100;
-                effects.burst(hero.x, hero.y, radius, color, 0.4);
-                for (let i = 0; i < 4; i++) {
-                    const a = i * Math.PI / 2 + Math.PI / 4;
-                    effects.slash(hero.x + Math.cos(a) * radius * 0.45, hero.bodyY + Math.sin(a) * radius * 0.3, a + Math.PI / 2, color, 30);
-                }
-                monsters.inRadius(hero.x, hero.y, radius).forEach(m => this.damageMonster(m, power, { knockback: skill.knockback }));
-                break;
-            }
-            case "heal": {
-                const amount = hero.heal(hero.maxHp * (skill.heal ?? 0.3));
-                effects.heal(hero.x, hero.y, color);
-                effects.text(hero.x, hero.y - 50, `+${amount}`, 0x80ed99);
-                break;
-            }
-            default:
-                console.warn(`[Combat] 알 수 없는 스킬 종류: ${skill.type}`);
-        }
+    /** 데미지 = 공격력 × 배율 × (0.85 ~ 1.15) */
+    rollDamage(power) {
+        return Math.max(1, Math.round(this.hero.attack * power * variance()));
+    }
+
+    /** 맞은 자리: 몸통 안의 무작위 위치 (원작 코드의 HEOP_HIT_ZONE) */
+    hitPoint(actor, width, height) {
+        return {
+            dx: (Math.random() - 0.5) * width * 0.5,
+            dy: -height * (0.3 + Math.random() * 0.4),
+        };
     }
 
     /**
-     * 데미지 = 공격력 × 배율 × (0.85 ~ 1.15)
+     * 몬스터 한 마리를 때림 (원작 코드의 actor.strike → target.hit)
      * @param {import("./Monster").default} monster
      */
-    damageMonster(monster, power, { knockback = 0, from = null } = {}) {
+    strike(monster, damage, { hitEffect = "hit", knockback = 0, from = null } = {}) {
         if (!monster.alive) return;
-        const hero = this.hero;
-        const damage = Math.max(1, Math.round(hero.attack * power * variance()));
-        const origin = from || hero;
+        const origin = from || this.hero;
         const killed = monster.hit(damage, origin.x, origin.y, knockback);
-        this.effects.text(monster.x + jitter(12), monster.topY, damage, power > 1 ? 0xffd166 : 0xffffff);
+        const { dx, dy } = this.hitPoint(monster, monster.width, monster.height * monster.anchorY);
+        addHitEffect(this.effects, { actor: monster, dx, dy, effect: hitEffect, damage, color: "white" });
         if (killed) this.onMonsterKilled(monster);
+    }
+
+    /** 범위 안의 몬스터를 모두 때림 */
+    strikeArea(x, y, radius, power, options = {}) {
+        this.monsters.inRadius(x, y, radius).forEach(m => this.strike(m, this.rollDamage(power), options));
+    }
+
+    /** @param {SkillDef} skill */
+    healHero(skill) {
+        const hero = this.hero;
+        const amount = hero.heal(hero.maxHp * (skill.heal ?? 0.3));
+        if (skill.effect) this.effects.anim(skill.effect, 0, 0, { follow: hero });
+        addHitEffect(this.effects, { actor: hero, dx: 0, dy: -hero.bodyHeight * 0.6, effect: null, damage: amount, color: "green" });
     }
 
     onMonsterKilled(monster) {
@@ -285,7 +248,7 @@ export default class Combat {
         this.effects.text(monster.x, monster.topY - 18, `+${exp} EXP`, 0xb197fc, { size: 12, life: 1.1 });
         const levels = hero.gainExp(exp);
         if (levels) {
-            this.effects.burst(hero.x, hero.y, 60, 0xffd166, 0.6);
+            this.effects.anim("levelup", 0, 0, { follow: hero });
             this.effects.text(hero.x, hero.y - 72, "LEVEL UP!", 0xffd166, { size: 20, life: 1.4, rise: 40 });
             this.game.message(`레벨 업! Lv.${hero.level}`);
         }
@@ -296,8 +259,8 @@ export default class Combat {
         const hero = this.hero;
         if (!hero.alive) return;
         const damage = Math.max(1, Math.round((monster.def.attack ?? 5) * variance()));
-        this.effects.slash(hero.x, hero.bodyY, Math.atan2(hero.y - monster.y, hero.x - monster.x), 0xef476f, 18);
-        this.effects.text(hero.x + jitter(12), hero.y - 64, damage, 0xff6b6b);
+        const { dx, dy } = this.hitPoint(hero, 24, hero.bodyHeight);
+        addHitEffect(this.effects, { actor: hero, dx, dy, effect: "hit", damage, color: "red" });
         if (hero.takeDamage(damage)) this.game.onHeroDied();
     }
 }

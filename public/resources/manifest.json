@@ -6,10 +6,54 @@
   },
   "defaultJob": "adventurer",
   "jobs": {
-    "adventurer": {"name": "모험가", "spritesheet": "characters/adventurer.json", "anchor": [0.5, 0.9], "speed": 240, "animationSpeed": 0.15, "stats": {"hp": 120, "mp": 50, "attack": 12}, "basicAttack": {"type": "melee", "range": 60, "cooldown": 0.75}, "skills": ["power_strike", "shockwave", "first_aid"]},
-    "warrior": {"name": "전사", "spritesheet": "characters/warrior.json", "anchor": [0.5, 0.9], "speed": 220, "animationSpeed": 0.15, "stats": {"hp": 160, "mp": 40, "attack": 14}, "basicAttack": {"type": "melee", "range": 60, "cooldown": 0.8}, "skills": ["whirl", "shield_bash", "first_aid"]},
-    "archer": {"name": "궁수", "spritesheet": "characters/archer.json", "anchor": [0.5, 0.9], "speed": 260, "animationSpeed": 0.15, "stats": {"hp": 100, "mp": 50, "attack": 11}, "basicAttack": {"type": "projectile", "range": 320, "cooldown": 0.75, "shape": "arrow", "color": "#f4e9c1"}, "skills": ["twin_arrow", "arrow_shower", "first_aid"]},
-    "crafter": {"name": "세공사", "spritesheet": "characters/crafter.json", "anchor": [0.5, 0.9], "speed": 240, "animationSpeed": 0.15, "stats": {"hp": 110, "mp": 60, "attack": 11}, "basicAttack": {"type": "melee", "range": 60, "cooldown": 0.75}, "skills": ["gem_throw", "crystal_burst", "first_aid"]}
+    "adventurer": {
+      "name": "모험가",
+      "spritesheet": "characters/adventurer.json",
+      "anchor": [0.5, 0.9],
+      "speed": 240,
+      "animationSpeed": 0.15,
+      "stats": {"hp": 120, "mp": 50, "attack": 12},
+      "basicAttack": {"type": "continuous", "shots": 3, "missile": "dagger", "speed": 900, "power": 0.45, "range": 300, "cooldown": 0.8, "hitEffect": "hit"},
+      "skills": ["fan_throw", "shockwave", "first_aid"],
+      "attackFps": 12,
+      "triggerFrame": 1
+    },
+    "warrior": {
+      "name": "전사",
+      "spritesheet": "characters/warrior.json",
+      "anchor": [0.5, 0.9],
+      "speed": 220,
+      "animationSpeed": 0.15,
+      "stats": {"hp": 160, "mp": 40, "attack": 14},
+      "basicAttack": {"type": "melee", "hits": 2, "power": 0.6, "range": 60, "cooldown": 0.8, "hitEffect": "hit"},
+      "skills": ["whirl", "shield_bash", "first_aid"],
+      "attackFps": 12,
+      "triggerFrame": 1
+    },
+    "archer": {
+      "name": "궁수",
+      "spritesheet": "characters/archer.json",
+      "anchor": [0.5, 0.9],
+      "speed": 260,
+      "animationSpeed": 0.15,
+      "stats": {"hp": 100, "mp": 50, "attack": 11},
+      "basicAttack": {"type": "continuous", "shots": 1, "missile": "arrow", "speed": 1100, "power": 1.0, "range": 320, "cooldown": 0.7, "hitEffect": "hit"},
+      "skills": ["twin_arrow", "arrow_shower", "first_aid"],
+      "attackFps": 12,
+      "triggerFrame": 1
+    },
+    "crafter": {
+      "name": "세공사",
+      "spritesheet": "characters/crafter.json",
+      "anchor": [0.5, 0.9],
+      "speed": 240,
+      "animationSpeed": 0.15,
+      "stats": {"hp": 110, "mp": 60, "attack": 11},
+      "basicAttack": {"type": "continuous", "shots": 2, "missile": "gem", "speed": 800, "power": 0.6, "range": 280, "cooldown": 0.8, "hitEffect": "hit"},
+      "skills": ["gem_throw", "crystal_burst", "first_aid"],
+      "attackFps": 12,
+      "triggerFrame": 1
+    }
   },
   "objects": {
     "tree": {"image": "objects/tree.png", "anchor": [0.5, 0.94], "blocking": true},
@@ -31,16 +75,21 @@
     "mp": 3
   },
   "respawnDelay": 2.5,
+  "effects": {
+    "spritesheet": "effects/effects.json",
+    "anims": {"hit": {"frames": ["hit_a", "hit_b"], "fps": 24, "anchor": [0.5, 0.5]}, "crystal_explosion": {"frames": ["crystal_explosion"], "fps": 14, "anchor": [0.5, 0.8], "damageFrame": 3}, "shock": {"frames": ["shock"], "fps": 16, "anchor": [0.5, 0.64], "damageFrame": 1}, "whirl": {"frames": ["whirl"], "fps": 18, "anchor": [0.5, 0.62], "damageFrame": 2}, "rain_hit": {"frames": ["rain_hit"], "fps": 18, "anchor": [0.5, 0.9], "damageFrame": 3}, "heal": {"frames": ["heal"], "fps": 12, "anchor": [0.5, 0.88]}, "levelup": {"frames": ["levelup"], "fps": 12, "anchor": [0.5, 0.91]}, "dagger": {"frames": ["missile_dagger"], "anchor": [0.5, 0.5]}, "arrow": {"frames": ["missile_arrow"], "anchor": [0.5, 0.5]}, "gem": {"frames": ["missile_gem"], "anchor": [0.5, 0.5], "spin": true}},
+    "digits": {"white": "digit_w", "red": "digit_r", "green": "digit_g", "width": 10}
+  },
   "skills": {
-    "power_strike": {"name": "강타", "type": "melee", "power": 1.8, "range": 70, "mp": 5, "cooldown": 2, "color": "#ffd166"},
-    "shockwave": {"name": "충격파", "type": "target_area", "power": 1.5, "radius": 90, "range": 200, "mp": 8, "cooldown": 4, "color": "#90e0ef"},
-    "whirl": {"name": "회전 베기", "type": "self_area", "power": 1.4, "radius": 110, "mp": 8, "cooldown": 3, "color": "#f4a261"},
-    "shield_bash": {"name": "방패 밀치기", "type": "melee", "power": 2.2, "range": 70, "knockback": 60, "mp": 6, "cooldown": 4, "color": "#adb5bd"},
-    "twin_arrow": {"name": "쌍화살", "type": "projectile", "power": 0.9, "count": 2, "range": 340, "shape": "arrow", "mp": 5, "cooldown": 1.5, "color": "#f4e9c1"},
-    "arrow_shower": {"name": "화살 소나기", "type": "target_area", "power": 1.2, "radius": 120, "range": 360, "rain": true, "mp": 12, "cooldown": 6, "color": "#e9c46a"},
-    "gem_throw": {"name": "보석 던지기", "type": "projectile", "power": 1.6, "count": 1, "range": 320, "shape": "gem", "mp": 6, "cooldown": 2, "color": "#4cc9f0"},
-    "crystal_burst": {"name": "수정 폭발", "type": "target_area", "power": 1.8, "radius": 100, "range": 300, "mp": 14, "cooldown": 6, "color": "#c77dff"},
-    "first_aid": {"name": "응급 처치", "type": "heal", "heal": 0.3, "mp": 15, "cooldown": 10, "color": "#80ed99"}
+    "fan_throw": {"name": "부채 던지기", "type": "continuous", "shots": 7, "missile": "dagger", "speed": 900, "power": 0.5, "range": 300, "hitEffect": "hit", "mp": 6, "cooldown": 2.5, "color": "#ffd166"},
+    "shockwave": {"name": "충격파", "type": "explosion", "effect": "shock", "power": 1.5, "radius": 90, "range": 220, "shake": 3, "mp": 8, "cooldown": 4, "color": "#90e0ef"},
+    "whirl": {"name": "회전 베기", "type": "self_area", "effect": "whirl", "power": 1.4, "radius": 110, "hitEffect": "hit", "shake": 3, "mp": 8, "cooldown": 3, "color": "#f4a261"},
+    "shield_bash": {"name": "방패 밀치기", "type": "melee", "hits": 1, "power": 2.2, "range": 70, "knockback": 60, "hitEffect": "hit", "shake": 4, "mp": 6, "cooldown": 4, "color": "#adb5bd"},
+    "twin_arrow": {"name": "쌍화살", "type": "continuous", "shots": 2, "missile": "arrow", "speed": 1100, "power": 0.9, "range": 340, "hitEffect": "hit", "mp": 5, "cooldown": 1.5, "color": "#f4e9c1"},
+    "arrow_shower": {"name": "화살 소나기", "type": "rain", "effect": "rain_hit", "power": 0.5, "radius": 120, "strikeRadius": 40, "strikes": 6, "duration": 1.5, "period": 3, "range": 360, "mp": 12, "cooldown": 6, "color": "#e9c46a"},
+    "gem_throw": {"name": "보석 던지기", "type": "continuous", "shots": 3, "missile": "gem", "speed": 800, "power": 0.7, "range": 320, "hitEffect": "hit", "mp": 6, "cooldown": 2, "color": "#4cc9f0"},
+    "crystal_burst": {"name": "수정 폭발", "type": "explosion", "effect": "crystal_explosion", "power": 1.8, "radius": 100, "range": 300, "castingTime": 0.15, "shake": 6, "mp": 14, "cooldown": 6, "color": "#c77dff"},
+    "first_aid": {"name": "응급 처치", "type": "heal", "effect": "heal", "heal": 0.3, "mp": 15, "cooldown": 10, "color": "#80ed99"}
   },
   "monsters": {
     "jelly": {"name": "초록 젤리", "spritesheet": "monsters/jelly.json", "anchor": [0.5, 0.9], "hp": 40, "attack": 4, "speed": 60, "aggressive": false, "aggroRange": 140, "attackRange": 40, "attackCooldown": 1.2, "exp": 5, "respawn": 8},

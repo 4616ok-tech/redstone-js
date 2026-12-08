@@ -2,6 +2,7 @@ import Camera from "../game/Camera";
 import Monster from "./Monster";
 import ResourceManager from "./ResourceManager";
 
+/** 꼭 있어야 하는 애니메이션 (die 는 없어도 됨) */
 const ANIMATIONS = ["idle", "move"];
 
 /**

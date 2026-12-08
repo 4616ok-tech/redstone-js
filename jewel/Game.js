@@ -8,6 +8,7 @@ import FieldMap from "./FieldMap";
 import Hero from "./Hero";
 import Monsters from "./Monsters";
 import ResourceManager from "./ResourceManager";
+import SkillManager from "./skill/SkillManager";
 
 /** 엔진 원작자 표기 (화면 오른쪽 아래 LostMyCode) */
 const ENGINE_REPOSITORY_URL = "https://github.com/LostMyCode/redstone-js";
@@ -31,6 +32,10 @@ class Game {
     monsters = null;
     effects = new Effects();
     combat = new Combat(this);
+    skillManager = new SkillManager(this);
+    /** 화면 흔들림 (남은 시간, 세기) */
+    shakeTime = 0;
+    shakePower = 0;
 
     async init() {
         this.canvas = document.getElementById("canvas");
@@ -64,6 +69,9 @@ class Game {
             updateDisplayLog("loading-status", "리소스 목록을 불러오는 중…");
             const manifest = await ResourceManager.loadManifest();
             if (manifest.title) document.title = manifest.title;
+
+            updateDisplayLog("loading-status", "이펙트를 불러오는 중…");
+            await this.effects.load(manifest.effects);
 
             updateDisplayLog("loading-status", "몬스터를 불러오는 중…");
             this.monsters = new Monsters(await Monsters.loadTypes(manifest.monsters));
@@ -151,6 +159,12 @@ class Game {
     /** 화면 가운데 안내 문구 (src/components/Hud.jsx 가 표시) */
     message(text) {
         window.dispatchEvent(new CustomEvent("jewel:message", { detail: text }));
+    }
+
+    /** 화면 흔들기 (원작 코드의 shakeIntensity) */
+    shake(power) {
+        this.shakePower = Math.max(this.shakePower, power);
+        this.shakeTime = 0.25;
     }
 
     onHeroDied() {
@@ -245,6 +259,7 @@ class Game {
             this.map.destroy();
         }
         this.map = map;
+        this.skillManager.clear();
         this.effects.clear();
         this.world.addChild(map.groundLayer, this.targetMarker, map.entityLayer, this.effects.layer);
         this.monsters?.spawnFromMap(map);
@@ -264,6 +279,7 @@ class Game {
         const approaching = !moved && this.combat.update(dt);
         if (!moved && !approaching) hero.idle();
         hero.tickStatus(dt);
+        this.skillManager.update(dt);
 
         this.monsters.update(dt, {
             map: this.map,
@@ -275,9 +291,16 @@ class Game {
 
         Camera.x = this.hero.x;
         Camera.y = this.hero.y;
+        let sx = 0, sy = 0;
+        if (this.shakeTime > 0) {
+            this.shakeTime -= dt;
+            sx = (Math.random() - 0.5) * 2 * this.shakePower;
+            sy = (Math.random() - 0.5) * 2 * this.shakePower;
+            if (this.shakeTime <= 0) this.shakePower = 0;
+        }
         this.world.position.set(
-            Math.round(window.innerWidth / 2 - Camera.x),
-            Math.round(window.innerHeight / 2 - Camera.y)
+            Math.round(window.innerWidth / 2 - Camera.x + sx),
+            Math.round(window.innerHeight / 2 - Camera.y + sy)
         );
         this.map.cull(this.hero);
         this.renderer.render(this.root);
