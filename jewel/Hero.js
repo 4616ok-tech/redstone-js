@@ -2,6 +2,8 @@ import * as PIXI from "pixi.js";
 
 import Camera from "../game/Camera";
 import Listener from "../game/Listener";
+import Inventory from "./Inventory";
+import Items from "./Items";
 import ResourceManager from "./ResourceManager";
 
 /** 기존 엔진(game/Player.js)과 같은 8방향 이름 */
@@ -25,7 +27,8 @@ const KEYS = {
  * @typedef {{ type?: "melee" | "projectile", range?: number, cooldown?: number, shape?: string, color?: string }} BasicAttackDef
  * @typedef {{
  *   name?: string, spritesheet: string, anchor?: [number, number], speed?: number, animationSpeed?: number,
- *   stats?: { hp?: number, mp?: number, attack?: number }, basicAttack?: BasicAttackDef, skills?: string[],
+ *   stats?: { hp?: number, mp?: number, attack?: number, defense?: number, crit?: number, evade?: number },
+ *   weapon?: string, startItems?: string[], basicAttack?: BasicAttackDef, skills?: string[],
  * }} JobDef manifest.json 의 jobs 항목
  * @typedef {{ key: string, def: JobDef, sheet: PIXI.Spritesheet }} Job
  */
@@ -90,6 +93,13 @@ export default class Hero {
         /** 몬스터를 눌러 공격을 시작했으면, 마우스를 떼기 전까지 마우스로 움직이지 않음 */
         this.suppressMouseMove = false;
         this.flashTimer = 0;
+        /** 걸어가서 할 일 (아이템 줍기, NPC 대화 등): { x, y, range, onArrive } */
+        this.goal = null;
+        this.potionTimer = 0;
+        /** 가방과 장비 (장비 칸 이름 → 아이템) */
+        this.inventory = new Inventory(Items.bagSize);
+        /** @type {Record<string, import("./Items").Item>} */
+        this.equipment = {};
         /** 공격 동작 중이면 { t, frames, fps, trigger, fired } */
         this.attackAnim = null;
         /** 이번 프레임에 공격 동작의 발사 프레임에 닿았으면 true (원작 코드의 isTriggerFrame) */
@@ -111,7 +121,6 @@ export default class Hero {
         if (this.action === "attack") this.action = "stand";
         this.job = job;
         this.sheet = job.sheet;
-        this.speed = job.def.speed ?? 240; // 초당 픽셀
         const [ax, ay] = job.def.anchor || [0.5, 1];
         this.sprite.anchor.set(ax, ay);
         this.sprite.animationSpeed = job.def.animationSpeed ?? 0.15;
@@ -120,18 +129,62 @@ export default class Hero {
         this.recalcStats();
     }
 
-    /** 직업 기본 능력치 + 레벨 보너스. HP·MP 는 바뀌기 전과 같은 비율을 유지 */
+    /**
+     * 장착할 수 있는지 (필요 레벨, 직업의 무기 종류)
+     * @param {import("./Items").Item} item
+     * @returns {string | null} 안 되면 그 까닭
+     */
+    equipProblem(item) {
+        const def = Items.def(item?.id);
+        if (!Items.isEquipment(def)) return "장비가 아닙니다.";
+        if ((def.level ?? 1) > this.level) return `레벨 ${def.level} 이상 필요합니다.`;
+        if (def.kind === "weapon" && def.weapon && this.job.def.weapon && def.weapon !== this.job.def.weapon) {
+            return `${this.job.def.name || this.job.key}은(는) 이 무기를 쓸 수 없습니다.`;
+        }
+        return null;
+    }
+
+    /** 지금 효과가 있는 장비 (직업을 바꿔서 못 쓰게 된 무기 등은 빠짐) */
+    activeEquipment() {
+        return Object.values(this.equipment).filter(item => item && !this.equipProblem(item));
+    }
+
+    /** 직업 기본 능력치 + 레벨 보너스 + 장비. HP·MP 는 바뀌기 전과 같은 비율을 유지 */
     recalcStats() {
-        const base = this.job.def.stats || {};
+        const def = this.job.def;
+        const base = def.stats || {};
         const g = this.growth;
         const bonus = this.level - 1;
         const hpRatio = Number.isFinite(this.hp) ? this.hp / this.maxHp : 1;
         const mpRatio = Number.isFinite(this.mp) ? this.mp / this.maxMp : 1;
-        this.maxHp = (base.hp ?? 100) + bonus * (g.hp ?? 12);
-        this.maxMp = (base.mp ?? 40) + bonus * (g.mp ?? 5);
-        this.attack = (base.attack ?? 10) + bonus * (g.attack ?? 2);
+        const s = {
+            attack: (base.attack ?? 10) + bonus * (g.attack ?? 2),
+            defense: (base.defense ?? 0) + bonus * (g.defense ?? 0),
+            hp: (base.hp ?? 100) + bonus * (g.hp ?? 12),
+            mp: (base.mp ?? 40) + bonus * (g.mp ?? 5),
+            crit: base.crit ?? 3,
+            evade: base.evade ?? 2,
+            speed: 0,
+            attackSpeed: 0,
+            hpRegen: this.regenRate.hp ?? 0,
+            mpRegen: this.regenRate.mp ?? 0,
+        };
+        for (const item of this.activeEquipment()) {
+            for (const [stat, value] of Object.entries(Items.stats(item))) {
+                if (stat in s) s[stat] += value;
+            }
+        }
+        s.crit = Math.min(60, s.crit);
+        s.evade = Math.min(50, s.evade);
+        this.stats = s;
+        this.maxHp = Math.round(s.hp);
+        this.maxMp = Math.round(s.mp);
+        this.attack = Math.round(s.attack);
+        this.defense = Math.round(s.defense);
+        this.speed = (def.speed ?? 240) * Math.max(0.5, 1 + s.speed / 100); // 초당 픽셀
         this.hp = this.alive ? Math.max(1, Math.round(this.maxHp * hpRatio)) : 0;
         this.mp = Math.round(this.maxMp * mpRatio);
+        this.inventory.changed();
     }
 
     /** 다음 레벨까지 필요한 경험치 */
@@ -205,6 +258,11 @@ export default class Hero {
         return Math.round(this.hp - before);
     }
 
+    /** 공격 속도 배율 (1 = 기본) */
+    get attackSpeedRate() {
+        return Math.max(0.5, 1 + (this.stats?.attackSpeed ?? 0) / 100);
+    }
+
     get attacking() {
         return !!this.attackAnim;
     }
@@ -222,7 +280,7 @@ export default class Hero {
         this.attackAnim = {
             t: 0,
             frames,
-            fps: def.attackFps ?? 12,
+            fps: (def.attackFps ?? 12) * this.attackSpeedRate,
             trigger: Math.min(def.triggerFrame ?? 1, frames.length - 1),
             fired: false,
         };
@@ -266,9 +324,10 @@ export default class Hero {
     /** 재생, 재사용 대기, 연출 시간 (매 프레임) */
     tickStatus(dt) {
         if (this.alive) {
-            this.hp = Math.min(this.maxHp, this.hp + (this.regenRate.hp ?? 0) * dt);
-            this.mp = Math.min(this.maxMp, this.mp + (this.regenRate.mp ?? 0) * dt);
+            this.hp = Math.min(this.maxHp, this.hp + this.stats.hpRegen * dt);
+            this.mp = Math.min(this.maxMp, this.mp + this.stats.mpRegen * dt);
         }
+        this.potionTimer = Math.max(0, this.potionTimer - dt);
         for (const key in this.cooldowns) {
             this.cooldowns[key] = Math.max(0, this.cooldowns[key] - dt);
         }

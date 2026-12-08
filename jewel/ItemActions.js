@@ -1,0 +1,141 @@
+import { addHitEffect } from "./HitEffect";
+import Items from "./Items";
+
+const POTION_COOLDOWN = 0.5;
+
+/**
+ * 가방·장비 조작: 사용, 장착, 벗기, 버리기, 물약 단축키.
+ * 화면(src/components/BagWindow.jsx)과 단축키(Game.handleKeyDown)가 이 함수들을 부릅니다.
+ */
+export default class ItemActions {
+    /** @param {import("./Game").default} game */
+    constructor(game) {
+        this.game = game;
+    }
+
+    get hero() {
+        return this.game.hero;
+    }
+
+    get inventory() {
+        return this.game.hero.inventory;
+    }
+
+    /** 가방 칸을 더블클릭: 장비는 장착, 물약·주문서는 사용 */
+    use(index) {
+        const item = this.inventory.slots[index];
+        if (!item || !this.hero.alive) return false;
+        const def = Items.def(item.id);
+        if (Items.isEquipment(def)) return this.equip(index);
+        if (def.kind === "potion") return this.drink(index);
+        if (def.kind === "scroll") return this.readScroll(index);
+        this.game.message("사용할 수 없는 아이템입니다.");
+        return false;
+    }
+
+    drink(index) {
+        const hero = this.hero;
+        const item = this.inventory.slots[index];
+        const def = Items.def(item?.id);
+        if (!def?.restore) return false;
+        if (hero.potionTimer > 0) return false;
+        const hp = def.restore.hp ?? 0, mp = def.restore.mp ?? 0;
+        if ((!hp || hero.hp >= hero.maxHp) && (!mp || hero.mp >= hero.maxMp)) {
+            this.game.message(hp ? "HP 가 가득 차 있습니다." : "MP 가 가득 차 있습니다.");
+            return false;
+        }
+        this.inventory.take(index, 1);
+        hero.potionTimer = POTION_COOLDOWN;
+        if (hp) {
+            const healed = hero.heal(hp);
+            addHitEffect(this.game.effects, { actor: hero, dx: 0, dy: -hero.bodyHeight * 0.6, effect: null, damage: healed, color: "green" });
+        }
+        if (mp) hero.mp = Math.min(hero.maxMp, hero.mp + mp);
+        this.game.sound?.play("potion");
+        return true;
+    }
+
+    readScroll(index) {
+        const def = Items.def(this.inventory.slots[index]?.id);
+        if (def?.use === "return") {
+            if (!this.game.returnToTown?.()) return false;
+            this.inventory.take(index, 1);
+            return true;
+        }
+        return false;
+    }
+
+    /** 1: HP 물약, 2: MP 물약. 가방에서 회복량이 가장 작은 것부터 씀 */
+    quickPotion(stat) {
+        const slots = this.inventory.slots;
+        let best = -1;
+        let bestAmount = Infinity;
+        slots.forEach((item, i) => {
+            const amount = Items.def(item?.id)?.restore?.[stat];
+            if (amount && amount < bestAmount) {
+                best = i;
+                bestAmount = amount;
+            }
+        });
+        if (best < 0) {
+            this.game.message(stat === "hp" ? "HP 물약이 없습니다." : "MP 물약이 없습니다.");
+            return false;
+        }
+        return this.drink(best);
+    }
+
+    /** 가방의 물약 개수 (화면 아래 1·2 칸 표시용) */
+    potionCount(stat) {
+        return this.inventory.slots.reduce((sum, item) => sum + (Items.def(item?.id)?.restore?.[stat] ? item.count ?? 1 : 0), 0);
+    }
+
+    equip(index) {
+        const hero = this.hero;
+        const inventory = this.inventory;
+        const item = inventory.slots[index];
+        const def = Items.def(item?.id);
+        if (!Items.isEquipment(def)) return false;
+        const problem = hero.equipProblem(item);
+        if (problem) {
+            this.game.message(problem);
+            return false;
+        }
+        const slot = def.kind;
+        const old = hero.equipment[slot] || null;
+        inventory.slots[index] = old;
+        hero.equipment[slot] = item;
+        inventory.changed();
+        hero.recalcStats();
+        this.game.sound?.play("equip");
+        return true;
+    }
+
+    unequip(slot) {
+        const hero = this.hero;
+        const item = hero.equipment[slot];
+        if (!item) return false;
+        if (this.inventory.add(item) > 0) {
+            this.game.message("가방이 가득 찼습니다.");
+            return false;
+        }
+        delete hero.equipment[slot];
+        hero.recalcStats();
+        this.game.sound?.play("equip");
+        return true;
+    }
+
+    /** 가방에서 꺼내 발밑에 버림 */
+    discard(index) {
+        const hero = this.hero;
+        const item = this.inventory.slots[index];
+        if (!item) return false;
+        this.inventory.take(index, item.count ?? 1);
+        this.game.groundItems.drop({ item }, hero.x + 14, hero.y + 6, hero.x, hero.y, { manual: true });
+        return true;
+    }
+
+    /** 가방 안에서 칸 옮기기 (끌어서 놓기) */
+    move(from, to) {
+        this.inventory.swap(from, to);
+    }
+}

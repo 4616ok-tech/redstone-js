@@ -1,4 +1,5 @@
 import { addHitEffect } from "./HitEffect";
+import Items from "./Items";
 import ResourceManager from "./ResourceManager";
 
 /** 스킬 단축키 (e.code 기준이라 한글 입력 상태에서도 동작) */
@@ -10,6 +11,9 @@ const AUTO_TARGET_EXTRA = 160;
 const DEFAULT_BASIC = { type: "melee", hits: 1, power: 1, range: 60, cooldown: 0.8, hitEffect: "hit" };
 
 const variance = () => 0.85 + Math.random() * 0.3;
+const CRIT_MULTIPLIER = 1.5;
+/** 받는 데미지 = 공격 × DEFENSE_K / (DEFENSE_K + 방어력) */
+const DEFENSE_K = 40;
 
 /**
  * @typedef {{
@@ -75,6 +79,7 @@ export default class Combat {
     /** 몬스터를 눌렀을 때: 다가가서 계속 기본 공격 */
     attackTarget(monster) {
         if (!this.hero?.alive || !monster?.alive) return;
+        this.hero.goal = null;
         this.setTarget(monster);
         this.hero.intent = { kind: "basic" };
     }
@@ -124,6 +129,7 @@ export default class Combat {
             return false;
         }
         this.setTarget(target);
+        hero.goal = null;
         hero.intent = { kind: "skill", key };
         this.update(0);
         return true;
@@ -173,7 +179,7 @@ export default class Combat {
         }
         if (hero.basicTimer <= 0) {
             const basic = this.basicDef;
-            hero.basicTimer = basic.cooldown ?? 0.8;
+            hero.basicTimer = (basic.cooldown ?? 0.8) / hero.attackSpeedRate;
             hero.startAttack(target.x, target.y);
             this.skillManager.cast(basic, hero, target);
         }
@@ -196,9 +202,15 @@ export default class Combat {
         this.skillManager.cast(skill, hero, target);
     }
 
-    /** 데미지 = 공격력 × 배율 × (0.85 ~ 1.15) */
+    /**
+     * 데미지 = 공격력 × 배율 × (0.85 ~ 1.15), 치명타면 × 1.5
+     * @returns {{ amount: number, crit: boolean }}
+     */
     rollDamage(power) {
-        return Math.max(1, Math.round(this.hero.attack * power * variance()));
+        const hero = this.hero;
+        const crit = Math.random() * 100 < (hero.stats?.crit ?? 0);
+        const amount = Math.max(1, Math.round(hero.attack * power * variance() * (crit ? CRIT_MULTIPLIER : 1)));
+        return { amount, crit };
     }
 
     /** 맞은 자리: 몸통 안의 무작위 위치 (원작 코드의 HEOP_HIT_ZONE) */
@@ -212,13 +224,16 @@ export default class Combat {
     /**
      * 몬스터 한 마리를 때림 (원작 코드의 actor.strike → target.hit)
      * @param {import("./Monster").default} monster
+     * @param {{ amount: number, crit?: boolean } | number} hit rollDamage() 결과
      */
-    strike(monster, damage, { hitEffect = "hit", knockback = 0, from = null } = {}) {
+    strike(monster, hit, { hitEffect = "hit", knockback = 0, from = null } = {}) {
         if (!monster.alive) return;
+        const { amount, crit } = typeof hit === "number" ? { amount: hit, crit: false } : hit;
         const origin = from || this.hero;
-        const killed = monster.hit(damage, origin.x, origin.y, knockback);
+        const killed = monster.hit(amount, origin.x, origin.y, knockback);
         const { dx, dy } = this.hitPoint(monster, monster.width, monster.height * monster.anchorY);
-        addHitEffect(this.effects, { actor: monster, dx, dy, effect: hitEffect, damage, color: "white" });
+        addHitEffect(this.effects, { actor: monster, dx, dy, effect: hitEffect, damage: amount, color: crit ? "yellow" : "white", big: crit });
+        this.game.sound?.play(crit ? "crit" : "hit");
         if (killed) this.onMonsterKilled(monster);
     }
 
@@ -242,6 +257,9 @@ export default class Combat {
             this.setTarget(null);
         }
         monster.targeted = false;
+        this.game.sound?.play("monsterDie");
+        this.game.groundItems.scatter(Items.rollDrops(monster.def), monster.x, monster.y);
+        this.game.onMonsterKilled?.(monster);
 
         const exp = monster.def.exp ?? 0;
         if (!exp) return;
@@ -258,9 +276,15 @@ export default class Combat {
     monsterAttacksHero(monster) {
         const hero = this.hero;
         if (!hero.alive) return;
-        const damage = Math.max(1, Math.round((monster.def.attack ?? 5) * variance()));
+        if (Math.random() * 100 < (hero.stats?.evade ?? 0)) {
+            this.effects.text(hero.x, hero.y - hero.bodyHeight - 4, "MISS", 0xdee2e6, { size: 13, life: 0.7, rise: 20 });
+            return;
+        }
+        const raw = (monster.def.attack ?? 5) * variance();
+        const damage = Math.max(1, Math.round(raw * DEFENSE_K / (DEFENSE_K + Math.max(0, hero.defense ?? 0))));
         const { dx, dy } = this.hitPoint(hero, 24, hero.bodyHeight);
         addHitEffect(this.effects, { actor: hero, dx, dy, effect: "hit", damage, color: "red" });
+        this.game.sound?.play("hurt");
         if (hero.takeDamage(damage)) this.game.onHeroDied();
     }
 }

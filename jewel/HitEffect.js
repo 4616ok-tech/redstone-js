@@ -27,10 +27,10 @@ const HitTextZoom = [
  * @param {import("./Effects").default} effects
  * @param {{
  *   actor: { x: number, y: number }, dx?: number, dy?: number,
- *   effect?: string | null, damage?: number | null, color?: "white" | "red" | "green",
+ *   effect?: string | null, damage?: number | null, color?: "white" | "red" | "green" | "yellow", big?: boolean,
  * }} options dx, dy: 대상 발 위치 기준 맞은 자리
  */
-export const addHitEffect = (effects, { actor, dx = 0, dy = 0, effect = "hit", damage = null, color = "white" }) => {
+export const addHitEffect = (effects, { actor, dx = 0, dy = 0, effect = "hit", damage = null, color = "white", big = false }) => {
     if (effect) effects.anim(effect, dx, dy, { follow: actor });
     if (damage == null) return;
 
@@ -47,7 +47,7 @@ export const addHitEffect = (effects, { actor, dx = 0, dy = 0, effect = "hit", d
     let hitInfoTime = HIT_INFO_TIME;
     const place = () => {
         const time = Math.max(0, Math.min(HIT_INFO_TIME, Math.round(hitInfoTime)));
-        const zoom = HitTextZoom[time];
+        const zoom = HitTextZoom[time] * (big ? 1.4 : 1); // 치명타는 크게
         const width = digitWidth * zoom / 100;
         let x = actor.x + dx - str.length * width / 2;
         const y = actor.y + dy - (40 + (HIT_INFO_TIME - hitInfoTime));

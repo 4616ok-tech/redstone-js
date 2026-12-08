@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 
 import Game from "../../jewel/Game";
+import Items from "../../jewel/Items";
 
 const MESSAGE_TIME = 2500;
 const FONT = "'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif";
@@ -134,6 +135,24 @@ const SkillSlot = ({ slot }) => {
     );
 };
 
+/** 물약 단축 칸 (1: HP, 2: MP) */
+const PotionSlot = ({ label, stat, icon, count }) => (
+    <button
+        data-potion={stat}
+        title={`${stat === "hp" ? "HP" : "MP"} 물약 (${label})`}
+        onClick={(e) => { e.currentTarget.blur(); Game.itemActions.quickPotion(stat); }}
+        style={{
+            position: "relative", width: 40, height: 46, padding: 0, display: "flex", alignItems: "center", justifyContent: "center",
+            background: "rgba(255, 255, 255, 0.08)", border: "2px solid rgba(255, 255, 255, 0.3)", borderRadius: 4,
+            cursor: "pointer", pointerEvents: "auto", opacity: count ? 1 : 0.5,
+        }}
+    >
+        <span style={{ position: "absolute", left: 3, top: 1, fontSize: 10, fontWeight: "bold", color: "#fff", opacity: 0.8 }}>{label}</span>
+        <span style={{ display: "block", ...Items.iconStyle(icon) }} />
+        <span style={{ position: "absolute", right: 3, bottom: 1, fontSize: 10, fontWeight: "bold", color: "#fff", textShadow: "0 0 2px #000" }}>{count}</span>
+    </button>
+);
+
 /** 화면 아래 HP·MP·경험치와 스킬 칸, 위쪽 공격 대상, 가운데 안내 문구 */
 export default function Hud() {
     const [hud, setHud] = useState(() => Game.getHud());
@@ -177,6 +196,9 @@ export default function Hud() {
                     {hud.slots.slice(0, 4).map(slot => <SkillSlot key={slot.label} slot={slot} />)}
                     <div style={styles.gap} />
                     {hud.slots.slice(4).map(slot => <SkillSlot key={slot.label} slot={slot} />)}
+                    <div style={styles.gap} />
+                    <PotionSlot label="1" stat="hp" icon="potion_hp_s" count={hud.potions.hp} />
+                    <PotionSlot label="2" stat="mp" icon="potion_mp_s" count={hud.potions.mp} />
                 </div>
             </div>
         </>

@@ -5,13 +5,24 @@ import { updateDisplayLog } from "../utils/DisplayLogUpdater";
 import Combat, { SKILL_KEYS, SKILL_KEY_LABELS } from "./Combat";
 import Effects from "./Effects";
 import FieldMap from "./FieldMap";
+import GroundItems from "./GroundItems";
 import Hero from "./Hero";
+import ItemActions from "./ItemActions";
+import Items from "./Items";
 import Monsters from "./Monsters";
 import ResourceManager from "./ResourceManager";
 import SkillManager from "./skill/SkillManager";
 
 /** 엔진 원작자 표기 (화면 오른쪽 아래 LostMyCode) */
 const ENGINE_REPOSITORY_URL = "https://github.com/LostMyCode/redstone-js";
+
+/** 스킬 말고 다른 단축키 (e.code 기준) */
+const HOTKEYS = {
+    Digit1: (game) => game.itemActions.quickPotion("hp"),
+    Digit2: (game) => game.itemActions.quickPotion("mp"),
+    KeyI: (game) => game.toggleWindow("bag"),
+    Escape: (game) => game.toggleWindow("all", "close"),
+};
 
 /** 마지막으로 고른 직업을 저장하는 브라우저 저장소 키 */
 const JOB_STORAGE_KEY = "jewel_job";
@@ -33,6 +44,8 @@ class Game {
     effects = new Effects();
     combat = new Combat(this);
     skillManager = new SkillManager(this);
+    groundItems = new GroundItems(this);
+    itemActions = new ItemActions(this);
     /** 화면 흔들림 (남은 시간, 세기) */
     shakeTime = 0;
     shakePower = 0;
@@ -73,6 +86,9 @@ class Game {
             updateDisplayLog("loading-status", "이펙트를 불러오는 중…");
             await this.effects.load(manifest.effects);
 
+            updateDisplayLog("loading-status", "아이템을 불러오는 중…");
+            await Items.load(manifest.items);
+
             updateDisplayLog("loading-status", "몬스터를 불러오는 중…");
             this.monsters = new Monsters(await Monsters.loadTypes(manifest.monsters));
 
@@ -88,6 +104,7 @@ class Game {
             const spawn = this.map.spawnPoint;
             this.hero.setPosition(spawn.x, spawn.y);
             this.map.entityLayer.addChild(this.hero.sprite);
+            this.giveStartItems();
             this.showJob();
 
             updateDisplayLog("loading-status", null);
@@ -151,6 +168,65 @@ class Game {
         }));
     }
 
+    /** 처음 시작할 때 받는 물건: 공통(manifest.startItems) + 직업 무기(jobs.*.startItems) */
+    giveStartItems() {
+        const manifest = ResourceManager.manifest;
+        const hero = this.hero;
+        const list = [...(manifest.startItems || []), ...(hero.job.def.startItems || [])];
+        for (const entry of list) {
+            const [id, count = 1] = Array.isArray(entry) ? entry : [entry, 1];
+            if (!Items.def(id)) continue;
+            const item = Items.create(id, { count, grade: "normal" });
+            const def = Items.def(id);
+            if (Items.isEquipment(def) && !hero.equipment[def.kind] && !hero.equipProblem(item)) hero.equipment[def.kind] = item;
+            else hero.inventory.add(item);
+        }
+        hero.inventory.addGold(manifest.startGold ?? 0);
+        hero.recalcStats();
+        hero.hp = hero.maxHp;
+        hero.mp = hero.maxMp;
+    }
+
+    /** 화면의 창 열기·닫기 (src/components/ui/windows.js 가 받음) */
+    toggleWindow(name, action = "toggle") {
+        window.dispatchEvent(new CustomEvent("jewel:window", { detail: { name, action } }));
+    }
+
+    /**
+     * (x, y) 까지 걸어가서 onArrive 실행 (아이템 줍기, NPC 대화 등)
+     * @param {number} range 이만큼 가까워지면 도착
+     */
+    goTo(x, y, range, onArrive) {
+        const hero = this.hero;
+        if (!hero?.alive) return;
+        hero.intent = null;
+        if (hero.attacking) hero.cancelAttack();
+        hero.goal = { x, y, range, onArrive, stuck: 0 };
+    }
+
+    /** @returns {boolean} 걸어가는 중이면 true */
+    updateGoal(dt) {
+        const hero = this.hero;
+        const goal = hero.goal;
+        if (!goal) return false;
+        if (!hero.alive) {
+            hero.goal = null;
+            return false;
+        }
+        const d = Math.hypot(goal.x - hero.x, goal.y - hero.y);
+        if (d <= goal.range) {
+            hero.goal = null;
+            goal.onArrive?.();
+            return false;
+        }
+        const ox = hero.x, oy = hero.y;
+        hero.moveToward(goal.x, goal.y, dt, this.map);
+        // 막혀서 못 가면 그만둠
+        goal.stuck = Math.hypot(hero.x - ox, hero.y - oy) < hero.speed * dt * 0.2 ? goal.stuck + dt : 0;
+        if (goal.stuck > 0.4) hero.goal = null;
+        return true;
+    }
+
     showJob() {
         const job = this.hero.job;
         updateDisplayLog("job", `직업: ${job.def.name || job.key}`);
@@ -193,6 +269,11 @@ class Game {
             mp: Math.floor(hero.mp),
             maxMp: hero.maxMp,
             alive: hero.alive,
+            gold: hero.inventory.gold,
+            potions: {
+                hp: this.itemActions.potionCount("hp"),
+                mp: this.itemActions.potionCount("mp"),
+            },
             slots: SKILL_KEY_LABELS.map((label, index) => {
                 const entry = this.combat.skillAt(index);
                 if (!entry) return { label, index };
@@ -221,34 +302,50 @@ class Game {
     handleCanvasMouseDown = (e) => {
         if (!this.ready || e.button !== 0) return;
         const { x, y } = this.screenToWorld(e.clientX, e.clientY);
+        const hero = this.hero;
+        const ground = this.groundItems.at(x, y);
+        if (ground) {
+            this.goTo(ground.x, ground.y, 10, () => this.groundItems.take(ground));
+            hero.suppressMouseMove = true;
+            return;
+        }
         const monster = this.monsters.at(x, y);
         if (monster) {
+            hero.goal = null;
             this.combat.attackTarget(monster);
-            this.hero.suppressMouseMove = true;
+            hero.suppressMouseMove = true;
         } else {
+            hero.goal = null;
             this.combat.cancel();
-            this.hero.suppressMouseMove = false;
+            hero.suppressMouseMove = false;
         }
     }
 
     handleCanvasMouseMove = (e) => {
         if (!this.ready) return;
         const { x, y } = this.screenToWorld(e.clientX, e.clientY);
-        this.canvas.style.cursor = this.monsters.at(x, y) ? "pointer" : "";
+        this.canvas.style.cursor = this.groundItems.at(x, y) || this.monsters.at(x, y) ? "pointer" : "";
     }
 
     handleMouseUp = () => {
         if (this.hero) this.hero.suppressMouseMove = false;
     }
 
+    /** 단축키: Q W E R A S D F 스킬, 1·2 물약, I 가방, Esc 창 닫기 */
     handleKeyDown = (e) => {
         if (!this.ready || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
         const el = e.target;
         if (el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
         const index = SKILL_KEYS.indexOf(e.code);
-        if (index < 0) return;
+        if (index >= 0) {
+            e.preventDefault();
+            this.combat.useSkillSlot(index);
+            return;
+        }
+        const action = HOTKEYS[e.code];
+        if (!action) return;
         e.preventDefault();
-        this.combat.useSkillSlot(index);
+        action(this);
     }
 
     /** @param {string} key manifest.json 의 maps 이름 */
@@ -262,6 +359,7 @@ class Game {
         this.skillManager.clear();
         this.effects.clear();
         this.world.addChild(map.groundLayer, this.targetMarker, map.entityLayer, this.effects.layer);
+        this.groundItems.setLayer(map.entityLayer);
         this.monsters?.spawnFromMap(map);
         Camera.setMapSize(map.pixelWidth, map.pixelHeight);
         updateDisplayLog("map-name", map.title);
@@ -275,8 +373,11 @@ class Game {
 
         const hero = this.hero;
         const moved = hero.update(delta, this.map);
-        if (moved) hero.intent = null; // 직접 움직이면 자동 공격을 멈춤 (대상 선택은 유지)
-        const approaching = !moved && this.combat.update(dt);
+        if (moved) {
+            hero.intent = null; // 직접 움직이면 자동 공격을 멈춤 (대상 선택은 유지)
+            hero.goal = null;
+        }
+        const approaching = !moved && (hero.goal ? this.updateGoal(dt) : this.combat.update(dt));
         if (!moved && !approaching) hero.idle();
         hero.tickStatus(dt);
         this.skillManager.update(dt);
@@ -286,6 +387,7 @@ class Game {
             hero,
             onAttack: (monster) => this.combat.monsterAttacksHero(monster),
         });
+        this.groundItems.update(dt, hero);
         this.effects.update(dt);
         this.updateTargetMarker(now);
 

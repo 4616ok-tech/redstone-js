@@ -73,6 +73,11 @@ export default new class ResourceManager {
         return response.json();
     }
 
+    /** 그림 파일의 실제 주소 (단일 HTML 빌드에서는 data: URL) */
+    imageSrc(url) {
+        return findEmbedded(url)?.url ?? url;
+    }
+
     /**
      * @param {string} url
      * @returns {Promise<PIXI.Texture>}
