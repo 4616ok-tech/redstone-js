@@ -94,7 +94,7 @@ const SkillSlot = ({ slot }) => {
     return (
         <button
             data-slot={slot.label}
-            title={empty ? `${slot.label}: 비어 있음` : `${slot.name} (${slot.label}) — MP ${slot.mp}, 재사용 ${slot.cooldown}초`}
+            title={empty ? `${slot.label}: 비어 있음` : `${slot.name} Lv.${slot.level} (${slot.label}) — MP ${slot.mp}, 재사용 ${slot.cooldown}초`}
             disabled={empty}
             onClick={(e) => {
                 e.currentTarget.blur();

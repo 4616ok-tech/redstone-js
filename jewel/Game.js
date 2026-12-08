@@ -22,6 +22,8 @@ const HOTKEYS = {
     Digit2: (game) => game.itemActions.quickPotion("mp"),
     Tab: (game) => game.toggleForm(),
     KeyI: (game) => game.toggleWindow("bag"),
+    KeyC: (game) => game.toggleWindow("character"),
+    KeyK: (game) => game.toggleWindow("skills"),
     Escape: (game) => game.toggleWindow("all", "close"),
 };
 
@@ -103,9 +105,13 @@ class Game {
 
             updateDisplayLog("loading-status", "직업을 불러오는 중…");
             await this.loadJobs(manifest);
+            // 스킬 정의에 이름(key)을 붙여 둠 (스킬 레벨을 찾을 때 씀)
+            for (const [key, skill] of Object.entries(manifest.skills || {})) skill.key = key;
             this.hero = new Hero(this.jobs[this.pickStartJob(manifest)], {
                 growth: manifest.growth,
                 regen: manifest.regen,
+                attributes: manifest.attributes,
+                skillPoints: manifest.skillPoints,
             });
             const spawn = this.map.spawnPoint;
             this.hero.setPosition(spawn.x, spawn.y);
@@ -314,6 +320,8 @@ class Game {
             maxMp: hero.maxMp,
             alive: hero.alive,
             gold: hero.inventory.gold,
+            attributePoints: hero.attributePointsFree,
+            skillPoints: hero.skillPointsFree,
             form: hero.job.def.resonance && {
                 active: hero.resonating,
                 name: hero.job.def.resonance.name,
@@ -334,10 +342,11 @@ class Game {
                     key,
                     name: skill.name || key,
                     color: skill.color,
-                    mp: skill.mp || 0,
+                    mp: hero.skillMp(key, skill),
+                    level: hero.skillLevel(key),
                     cooldown: skill.cooldown || 0,
                     remaining: hero.cooldowns[key] || 0,
-                    enoughMp: hero.mp >= (skill.mp || 0),
+                    enoughMp: hero.mp >= hero.skillMp(key, skill),
                 };
             }),
             target: target && { name: target.name, hp: Math.max(0, Math.ceil(target.hp)), maxHp: target.maxHp },

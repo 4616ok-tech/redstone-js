@@ -35,6 +35,10 @@ const KEYS = {
  *   bonus?: Record<string, number>, basicAttack?: BasicAttackDef, skills?: string[],
  * }} ResonanceDef 보석 공명(두 번째 모습). bonus.attackRate 는 공격력 % 증가, 나머지는 능력치에 더함
  * @typedef {{ key: string, def: JobDef, sheet: PIXI.Spritesheet, resonanceSheet: PIXI.Spritesheet | null }} Job
+ * @typedef {{ pointsPerLevel?: number, list?: Record<string, { name: string, desc?: string, stats: Record<string, number> }> }} AttributeConfig
+ *   manifest.json 의 attributes: 레벨마다 받는 능력치 포인트와, 포인트 1 마다 오르는 능력치
+ * @typedef {{ perLevel?: number, maxLevel?: number, powerPerLevel?: number, mpPerLevel?: number }} SkillPointConfig
+ *   manifest.json 의 skillPoints: 레벨마다 받는 스킬 포인트, 스킬 레벨 1 마다 오르는 위력·MP(%)
  */
 
 const ACTIONS = ["stand", "run"];
@@ -73,8 +77,11 @@ export default class Hero {
         return { key, def, sheet, resonanceSheet };
     }
 
-    /** @param {Job} job */
-    constructor(job, { growth = {}, regen = {} } = {}) {
+    /**
+     * @param {Job} job
+     * @param {{ growth?: object, regen?: object, attributes?: AttributeConfig, skillPoints?: SkillPointConfig }} [config]
+     */
+    constructor(job, { growth = {}, regen = {}, attributes = {}, skillPoints = {} } = {}) {
         this.action = "stand";
         this.direction = "down";
         this.x = 0;
@@ -83,6 +90,12 @@ export default class Hero {
 
         this.growth = growth;
         this.regenRate = regen;
+        this.attributeConfig = attributes;
+        this.skillPointConfig = skillPoints;
+        /** 능력치에 나눠 준 포인트 (힘 str, 체력 vit, 민첩 dex, 지혜 int) */
+        this.attributes = Object.fromEntries(Object.keys(attributes.list || {}).map(k => [k, 0]));
+        /** 스킬 이름 → 스킬 레벨 (없으면 1) */
+        this.skillLevels = {};
         this.level = 1;
         this.exp = 0;
         this.loadProgress();
@@ -209,7 +222,14 @@ export default class Hero {
             attackSpeed: 0,
             hpRegen: this.regenRate.hp ?? 0,
             mpRegen: this.regenRate.mp ?? 0,
+            skillPower: 0,
         };
+        for (const [key, points] of Object.entries(this.attributes)) {
+            const per = this.attributeConfig.list?.[key]?.stats || {};
+            for (const [stat, value] of Object.entries(per)) {
+                if (stat in s) s[stat] += value * points;
+            }
+        }
         for (const item of this.activeEquipment()) {
             for (const [stat, value] of Object.entries(Items.stats(item))) {
                 if (stat in s) s[stat] += value;
@@ -234,6 +254,74 @@ export default class Hero {
         this.hp = this.alive ? Math.max(1, Math.round(this.maxHp * hpRatio)) : 0;
         this.mp = Math.round(this.maxMp * mpRatio);
         this.inventory.changed();
+    }
+
+    // ------------------------------------------------------------ 능력치·스킬 포인트
+
+    get attributePointsTotal() {
+        return (this.level - 1) * (this.attributeConfig.pointsPerLevel ?? 4);
+    }
+
+    get attributePointsFree() {
+        const used = Object.values(this.attributes).reduce((a, b) => a + b, 0);
+        return Math.max(0, this.attributePointsTotal - used);
+    }
+
+    /** @returns {boolean} 올렸으면 true */
+    raiseAttribute(key, count = 1) {
+        if (!(key in this.attributes)) return false;
+        const n = Math.min(count, this.attributePointsFree);
+        if (n <= 0) return false;
+        this.attributes[key] += n;
+        this.recalcStats();
+        return true;
+    }
+
+    resetAttributes() {
+        for (const key in this.attributes) this.attributes[key] = 0;
+        this.recalcStats();
+    }
+
+    skillLevel(key) {
+        return this.skillLevels[key] ?? 1;
+    }
+
+    get skillPointsTotal() {
+        return (this.level - 1) * (this.skillPointConfig.perLevel ?? 1);
+    }
+
+    get skillPointsFree() {
+        const used = Object.values(this.skillLevels).reduce((a, b) => a + (b - 1), 0);
+        return Math.max(0, this.skillPointsTotal - used);
+    }
+
+    get skillMaxLevel() {
+        return this.skillPointConfig.maxLevel ?? 10;
+    }
+
+    /** @returns {boolean} 올렸으면 true */
+    raiseSkill(key) {
+        if (this.skillPointsFree <= 0 || this.skillLevel(key) >= this.skillMaxLevel) return false;
+        this.skillLevels[key] = this.skillLevel(key) + 1;
+        this.inventory.changed();
+        return true;
+    }
+
+    resetSkills() {
+        this.skillLevels = {};
+        this.inventory.changed();
+    }
+
+    /** 스킬 레벨에 따른 위력 배율 (지혜의 스킬 위력 포함) */
+    skillPowerRate(key) {
+        const perLevel = this.skillPointConfig.powerPerLevel ?? 10;
+        return 1 + ((this.skillLevel(key) - 1) * perLevel + (this.stats?.skillPower ?? 0)) / 100;
+    }
+
+    /** 스킬 레벨에 따른 MP 소모량 */
+    skillMp(key, skill) {
+        const perLevel = this.skillPointConfig.mpPerLevel ?? 5;
+        return Math.round((skill.mp || 0) * (1 + (this.skillLevel(key) - 1) * perLevel / 100));
     }
 
     /** 다음 레벨까지 필요한 경험치 */

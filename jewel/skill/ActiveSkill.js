@@ -140,7 +140,7 @@ export default class ActiveSkill {
         const gliderAngle1 = angle + Math.PI / 2;
         const gliderAngle2 = angle - Math.PI / 2;
         const x = caster.x, y = caster.y;
-        const cast = (px, py) => this.manager.castSpecialMissile(caster, target, px, py - casterArrowHeight, skill, this.combat.rollDamage(skill.power ?? 1));
+        const cast = (px, py) => this.manager.castSpecialMissile(caster, target, px, py - casterArrowHeight, skill, this.combat.rollDamage(skill.power ?? 1, skill));
 
         if (shotCount % 2 === 1) {
             shotCount--;
@@ -256,6 +256,7 @@ export default class ActiveSkill {
                 hitEffect: def.hitEffect ?? "hit",
                 knockback: def.knockback,
                 from: { x, y },
+                skill: def,
             });
         };
         const played = this.effects.anim(def.effect, x, y, {
@@ -326,7 +327,7 @@ export default class ActiveSkill {
         for (let i = 0; i < hits; i++) {
             this.effects.after(i * 0.08, () => {
                 if (!target.alive) return;
-                this.combat.strike(target, this.combat.rollDamage(skill.power ?? 1), {
+                this.combat.strike(target, this.combat.rollDamage(skill.power ?? 1, skill), {
                     hitEffect: skill.hitEffect ?? "hit",
                     knockback: i === hits - 1 ? skill.knockback : 0,
                     from: caster,
@@ -343,6 +344,7 @@ export default class ActiveSkill {
             hitEffect: skill.hitEffect ?? "hit",
             knockback: skill.knockback,
             from: caster,
+            skill,
         });
     }
 

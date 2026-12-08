@@ -144,6 +144,21 @@
     "mp": 5,
     "attack": 2
   },
+  "attributes": {
+    "pointsPerLevel": 4,
+    "list": {
+      "str": {"name": "힘", "desc": "공격력 +1", "stats": {"attack": 1}},
+      "vit": {"name": "체력", "desc": "최대 HP +6, 방어력 +0.5", "stats": {"hp": 6, "defense": 0.5}},
+      "dex": {"name": "민첩", "desc": "치명타 +0.4%, 회피 +0.3%, 공격 속도 +0.5%", "stats": {"crit": 0.4, "evade": 0.3, "attackSpeed": 0.5}},
+      "int": {"name": "지혜", "desc": "최대 MP +4, 스킬 위력 +1%, MP 회복 +0.05/초", "stats": {"mp": 4, "skillPower": 1, "mpRegen": 0.05}}
+    }
+  },
+  "skillPoints": {
+    "perLevel": 1,
+    "maxLevel": 10,
+    "powerPerLevel": 10,
+    "mpPerLevel": 5
+  },
   "regen": {
     "hp": 2,
     "mp": 3

@@ -111,7 +111,7 @@ export default class Combat {
             this.note("재사용 대기 중");
             return false;
         }
-        if (hero.mp < (skill.mp || 0)) {
+        if (hero.mp < hero.skillMp(key, skill)) {
             this.note("MP 부족", 0x74c0fc);
             return false;
         }
@@ -171,7 +171,7 @@ export default class Combat {
         hero.face(target.x, target.y);
 
         if (skill) {
-            if ((hero.cooldowns[intent.key] || 0) <= 0 && hero.mp >= (skill.mp || 0)) {
+            if ((hero.cooldowns[intent.key] || 0) <= 0 && hero.mp >= hero.skillMp(intent.key, skill)) {
                 this.castSkill(intent.key, skill, target);
             }
             hero.intent = { kind: "basic" };
@@ -193,7 +193,7 @@ export default class Combat {
      */
     castSkill(key, skill, target) {
         const hero = this.hero;
-        hero.mp -= skill.mp || 0;
+        hero.mp -= hero.skillMp(key, skill);
         hero.cooldowns[key] = skill.cooldown || 0;
         hero.basicTimer = Math.max(hero.basicTimer, 0.3);
         this.effects.text(hero.x, hero.y - 66, skill.name || key, skill.color, { size: 13, life: 0.8, rise: 16 });
@@ -203,13 +203,15 @@ export default class Combat {
     }
 
     /**
-     * 데미지 = 공격력 × 배율 × (0.85 ~ 1.15), 치명타면 × 1.5
+     * 데미지 = 공격력 × 배율 × 스킬 레벨 보너스 × (0.85 ~ 1.15), 치명타면 × 1.5
+     * @param {SkillDef} [skill] 스킬이면 스킬 레벨·스킬 위력이 더해짐 (기본 공격은 key 가 없음)
      * @returns {{ amount: number, crit: boolean }}
      */
-    rollDamage(power) {
+    rollDamage(power, skill = null) {
         const hero = this.hero;
         const crit = Math.random() * 100 < (hero.stats?.crit ?? 0);
-        const amount = Math.max(1, Math.round(hero.attack * power * variance() * (crit ? CRIT_MULTIPLIER : 1)));
+        const rate = skill?.key ? hero.skillPowerRate(skill.key) : 1;
+        const amount = Math.max(1, Math.round(hero.attack * power * rate * variance() * (crit ? CRIT_MULTIPLIER : 1)));
         return { amount, crit };
     }
 
@@ -239,13 +241,14 @@ export default class Combat {
 
     /** 범위 안의 몬스터를 모두 때림 */
     strikeArea(x, y, radius, power, options = {}) {
-        this.monsters.inRadius(x, y, radius).forEach(m => this.strike(m, this.rollDamage(power), options));
+        this.monsters.inRadius(x, y, radius).forEach(m => this.strike(m, this.rollDamage(power, options.skill), options));
     }
 
     /** @param {SkillDef} skill */
     healHero(skill) {
         const hero = this.hero;
-        const amount = hero.heal(hero.maxHp * (skill.heal ?? 0.3));
+        const rate = skill.key ? hero.skillPowerRate(skill.key) : 1;
+        const amount = hero.heal(hero.maxHp * (skill.heal ?? 0.3) * rate);
         if (skill.effect) this.effects.anim(skill.effect, 0, 0, { follow: hero });
         addHitEffect(this.effects, { actor: hero, dx: 0, dy: -hero.bodyHeight * 0.6, effect: null, damage: amount, color: "green" });
     }
@@ -268,7 +271,7 @@ export default class Combat {
         if (levels) {
             this.effects.anim("levelup", 0, 0, { follow: hero });
             this.effects.text(hero.x, hero.y - 72, "LEVEL UP!", 0xffd166, { size: 20, life: 1.4, rise: 40 });
-            this.game.message(`레벨 업! Lv.${hero.level}`);
+            this.game.message(`레벨 업! Lv.${hero.level} — 능력치 포인트(C)와 스킬 포인트(K)를 받았습니다.`);
         }
     }
 
