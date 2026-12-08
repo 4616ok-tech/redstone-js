@@ -468,8 +468,9 @@ class Game {
     setHeroForm(form, message = null) {
         const hero = this.hero;
         if (!hero.setForm(form)) return;
-        // 공명하면 무기 2 (끼워 두었으면), 돌아오면 무기 1
-        hero.setWeaponSet(form === "resonance" && hero.equipment.weapon2 ? 2 : 1);
+        // 공명하면 무기 2 (끼워 두었고 지금 직업이 쓸 수 있으면), 돌아오면 무기 1
+        const w2 = hero.equipment.weapon2;
+        hero.setWeaponSet(form === "resonance" && w2 && !hero.equipProblem(w2) ? 2 : 1);
         const resonance = hero.job.def.resonance;
         hero.formCooldown = FORM_COOLDOWN;
         // 모습마다 스킬이 달라서 스킬 사용 대기는 기본 공격으로 바꿈

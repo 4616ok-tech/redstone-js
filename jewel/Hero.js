@@ -460,13 +460,26 @@ export default class Hero {
     }
 
     /**
-     * 잠깐 능력치 올리기 (같은 스킬을 다시 쓰면 시간이 처음부터)
+     * 잠깐 능력치 올리기 (같은 스킬을 다시 쓰면 시간이 처음부터, 같은 칸의 짝 버프는 꺼짐)
      * @param {string} key
      * @param {{ name: string, color?: string, stats: Record<string, number>, duration: number }} buff
      */
     addBuff(key, { name, color, stats, duration }) {
+        // 같은 단축 칸의 기본·공명 짝 버프는 하나만 (짝을 지움)
+        const pair = this.pairedSkill(key);
+        if (pair && pair !== key) delete this.buffs[pair];
         this.buffs[key] = { name, color, stats, duration, time: duration };
         this.recalcStats();
+    }
+
+    /** 같은 자리의 기본 ↔ 공명 스킬 (skills 의 i 번째 ↔ resonance.skills 의 i 번째). 없으면 null */
+    pairedSkill(key) {
+        const base = this.job.def.skills || [];
+        const res = this.job.def.resonance?.skills || [];
+        const i = base.indexOf(key);
+        if (i >= 0) return res[i] ?? null;
+        const j = res.indexOf(key);
+        return j >= 0 ? base[j] ?? null : null;
     }
 
     /** 다시 일어남 (HP 가득, CP 는 0) */

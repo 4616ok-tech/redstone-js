@@ -114,7 +114,7 @@ export default class ItemActions {
     /**
      * 직업을 바꾼 뒤(또는 저장을 불러온 뒤) 무기 정리
      * 1. 무기1·2 칸에서 지금 직업이 쓸 수 없는 무기는 가방으로.
-     *    가방이 가득 차면 가방의 맞는 무기와 자리를 맞바꾸고, 그것도 없으면 칸에 그대로(kept)
+     *    가방이 가득 차면 가방의 맞는 무기와 자리를 맞바꾸고(무기1 이 비어 있으면 무기1 에), 그것도 없으면 칸에 그대로(kept)
      * 2. grant 면 그 직업의 시작 무기(startItems)를 보통 등급으로 가방에.
      *    가방에 자리가 없어도 무기1 칸이 비어 있으면 거기에 바로 장착
      * 3. 무기1 칸이 비어 있으면 가방에서 가장 좋은 맞는 무기를 장착 (무기2 칸은 1에서 비운 경우에만)
@@ -144,10 +144,13 @@ export default class ItemActions {
                 result.kept.push(Items.displayName(item));
                 continue;
             }
-            hero.equipment[slot] = inventory.slots[index];
+            // 무기1 이 비어 있으면 맞바꾼 무기는 무기1 에 (무기2 는 비움)
+            const into = slot === "weapon2" && !hero.equipment.weapon ? "weapon" : slot;
+            hero.equipment[into] = inventory.slots[index];
             inventory.slots[index] = item;
+            if (into !== slot) { delete hero.equipment[slot]; cleared.add(slot); }
             result.stored.push(Items.displayName(item));
-            result.equipped.push(Items.displayName(hero.equipment[slot]));
+            result.equipped.push(Items.displayName(hero.equipment[into]));
         }
         if (grant) {
             for (const entry of hero.job.def.startItems || []) {
